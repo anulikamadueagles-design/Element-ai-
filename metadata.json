@@ -1,0 +1,6 @@
+{
+  "name": "ULTIMATE AI",
+  "description": "All-in-one multi-model AI workspace for chat, deep research, visual & video studios, live voice, coding, data intelligence, education, agents, and productivity.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

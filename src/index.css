@@ -1,0 +1,326 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+@import "katex/dist/katex.min.css";
+@import "highlight.js/styles/github-dark.css";
+
+@layer base {
+  :root,
+  [data-accent="amber"] {
+    --font-display: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    --font-body: 'DM Sans', system-ui, -apple-system, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+
+    /* Default solar amber / gold accent (matches apollo-ai.ai.studio palette) */
+    --accent-300: #fcd34d;
+    --accent-400: #fbbf24;
+    --accent-500: #f59e0b;
+    --accent-600: #d97706;
+    --accent-700: #b45309;
+    --accent-glow: rgba(245, 158, 11, 0.45);
+    --accent-glow-strong: rgba(234, 88, 12, 0.55);
+    --accent-soft: rgba(245, 158, 11, 0.14);
+    --accent-border: rgba(245, 158, 11, 0.30);
+    --surface-canvas-light: #faf9f6;
+    --surface-sidebar-light: #f5f2eb;
+    --surface-border-light: #e8decb;
+    --surface-ink-light: #2c2620;
+    --surface-canvas-dark: #0d0e14;
+    --surface-sidebar-dark: #08090d;
+    --surface-card-dark: #12141c;
+    --surface-elevated-dark: #1a1d28;
+  }
+
+  [data-accent="emerald"] {
+    --accent-300: #6ee7b7;
+    --accent-400: #34d399;
+    --accent-500: #10b981;
+    --accent-600: #059669;
+    --accent-700: #047857;
+    --accent-glow: rgba(16, 185, 129, 0.45);
+    --accent-glow-strong: rgba(5, 150, 105, 0.55);
+    --accent-soft: rgba(16, 185, 129, 0.14);
+    --accent-border: rgba(16, 185, 129, 0.30);
+  }
+
+  [data-accent="sky"] {
+    --accent-300: #7dd3fc;
+    --accent-400: #38bdf8;
+    --accent-500: #0ea5e9;
+    --accent-600: #0284c7;
+    --accent-700: #0369a1;
+    --accent-glow: rgba(14, 165, 233, 0.45);
+    --accent-glow-strong: rgba(2, 132, 199, 0.55);
+    --accent-soft: rgba(14, 165, 233, 0.14);
+    --accent-border: rgba(14, 165, 233, 0.30);
+  }
+
+  [data-accent="violet"] {
+    --accent-300: #c4b5fd;
+    --accent-400: #a78bfa;
+    --accent-500: #8b5cf6;
+    --accent-600: #7c3aed;
+    --accent-700: #6d28d9;
+    --accent-glow: rgba(139, 92, 246, 0.45);
+    --accent-glow-strong: rgba(124, 58, 237, 0.55);
+    --accent-soft: rgba(139, 92, 246, 0.14);
+    --accent-border: rgba(139, 92, 246, 0.30);
+  }
+
+  [data-accent="crimson"] {
+    --accent-300: #fca5a5;
+    --accent-400: #f87171;
+    --accent-500: #ef4444;
+    --accent-600: #dc2626;
+    --accent-700: #b91c1c;
+    --accent-glow: rgba(239, 68, 68, 0.45);
+    --accent-glow-strong: rgba(220, 38, 38, 0.55);
+    --accent-soft: rgba(239, 68, 68, 0.14);
+    --accent-border: rgba(239, 68, 68, 0.30);
+  }
+
+  body {
+    font-family: var(--font-body);
+    background-color: var(--surface-canvas-light);
+    color: var(--surface-ink-light);
+  }
+
+  .dark body {
+    background-color: var(--surface-canvas-dark);
+    color: #f3f4f6;
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+  }
+
+  code, pre, .font-mono {
+    font-family: var(--font-mono);
+  }
+}
+
+/* Dynamic accent utility helpers */
+.bg-accent-solid {
+  background-color: var(--accent-600);
+  color: #ffffff;
+}
+.bg-accent-solid:hover {
+  background-color: var(--accent-500);
+}
+.bg-accent-soft {
+  background-color: var(--accent-soft);
+}
+.text-accent {
+  color: var(--accent-600);
+}
+.dark .text-accent {
+  color: var(--accent-400);
+}
+.border-accent {
+  border-color: var(--accent-border);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Signature animated solar thinking emblem */
+@keyframes solarSunSequence {
+  0% {
+    filter: drop-shadow(0 0 3px var(--accent-glow));
+    transform: scale(1) rotate(0deg);
+  }
+  9% {
+    filter: drop-shadow(0 0 10px var(--accent-glow)) drop-shadow(0 0 16px var(--accent-glow-strong));
+    transform: scale(1.22) rotate(0deg);
+  }
+  18% {
+    filter: drop-shadow(0 0 3px var(--accent-glow));
+    transform: scale(1) rotate(0deg);
+  }
+  27% {
+    filter: drop-shadow(0 0 10px var(--accent-glow)) drop-shadow(0 0 16px var(--accent-glow-strong));
+    transform: scale(1.22) rotate(0deg);
+  }
+  36% {
+    filter: drop-shadow(0 0 3px var(--accent-glow));
+    transform: scale(1) rotate(0deg);
+  }
+  45% {
+    filter: drop-shadow(0 0 10px var(--accent-glow)) drop-shadow(0 0 16px var(--accent-glow-strong));
+    transform: scale(1.22) rotate(0deg);
+  }
+  54% {
+    filter: drop-shadow(0 0 3px var(--accent-glow));
+    transform: scale(1) rotate(0deg);
+  }
+  58% {
+    filter: drop-shadow(0 0 6px var(--accent-glow));
+    transform: scale(1) rotate(0deg);
+  }
+  92% {
+    filter: drop-shadow(0 0 10px var(--accent-glow-strong));
+    transform: scale(1) rotate(360deg);
+  }
+  100% {
+    filter: drop-shadow(0 0 3px var(--accent-glow));
+    transform: scale(1) rotate(360deg);
+  }
+}
+
+@keyframes cursorBlink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0; }
+}
+
+@keyframes pulseGlow {
+  0%, 100% { opacity: 0.65; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.03); }
+}
+
+.solar-sun-animation {
+  transform-origin: 50% 50%;
+  will-change: transform, filter;
+  animation: 3.6s ease-in-out infinite solarSunSequence;
+}
+
+.cursor-blink {
+  animation: 0.9s cubic-bezier(0.4, 0, 0.6, 1) infinite cursorBlink;
+}
+
+.glow-pulsing {
+  animation: 2.5s ease-in-out infinite pulseGlow;
+}
+
+/* Custom sleek scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--accent-border);
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--accent-500);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent-500);
+  outline-offset: 2px;
+}
+
+/* Markdown & Prose formatting */
+.ai-markdown {
+  line-height: 1.68;
+  overflow-wrap: anywhere;
+}
+
+.ai-markdown p {
+  margin-bottom: 0.75rem;
+}
+
+.ai-markdown p:last-child {
+  margin-bottom: 0;
+}
+
+.ai-markdown h1, .ai-markdown h2, .ai-markdown h3, .ai-markdown h4 {
+  font-family: var(--font-display);
+  font-weight: 600;
+  margin-top: 1.25rem;
+  margin-bottom: 0.5rem;
+}
+
+.ai-markdown ul, .ai-markdown ol {
+  margin-left: 1.25rem;
+  margin-bottom: 0.75rem;
+}
+
+.ai-markdown ul {
+  list-style-type: disc;
+}
+
+.ai-markdown ol {
+  list-style-type: decimal;
+}
+
+.ai-markdown li {
+  margin-bottom: 0.25rem;
+}
+
+.ai-markdown table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0.85rem 0;
+  font-size: 0.875rem;
+}
+
+.ai-markdown th, .ai-markdown td {
+  border: 1px solid rgba(163, 163, 163, 0.22);
+  padding: 0.5rem 0.75rem;
+  text-align: left;
+}
+
+.ai-markdown th {
+  background: rgba(163, 163, 163, 0.1);
+  font-weight: 600;
+}
+
+.ai-markdown pre {
+  background: #08090d;
+  color: #ececec;
+  padding: 0.9rem 1rem;
+  border-radius: 0.75rem;
+  overflow-x: auto;
+  margin: 0.75rem 0;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 0.84rem;
+}
+
+.ai-markdown code:not(pre code) {
+  background: rgba(245, 158, 11, 0.12);
+  color: #fcd34d;
+  padding: 0.14rem 0.38rem;
+  border-radius: 0.35rem;
+  font-size: 0.85em;
+}
+
+html:not(.dark) .ai-markdown code:not(pre code) {
+  background: rgba(180, 83, 9, 0.09);
+  color: #92400e;
+}
+
+.ai-markdown blockquote {
+  padding: 0.5rem 1rem;
+  margin: 0.75rem 0;
+  background: rgba(163, 163, 163, 0.08);
+  border-radius: 0.5rem;
+}
+
+.ai-markdown img {
+  display: block;
+  max-width: 100%;
+  width: auto;
+  height: auto;
+  max-height: 360px;
+  object-fit: contain;
+  border-radius: 0.75rem;
+  margin: 0.65rem 0;
+}
+
+/* Safe area padding for installed mobile PWA */
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
