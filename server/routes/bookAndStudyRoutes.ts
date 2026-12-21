@@ -8,7 +8,7 @@ import type { AuthedRequest } from "../auth.ts";
 import { generatePdfArtifact, sanitizeDisplayFilename } from "../artifacts.ts";
 import { GENERATED_MEDIA_DIR, USER_FILES_DIR, resolveSafePath } from "../files.ts";
 import { formatGeminiError, generateContentWithFallback, routeModel, streamModelResponse } from "../providers.ts";
-import { checkQuota } from "../entitlements.ts";
+import { checkFeatureAccess, checkQuota, getEntitlements } from "../entitlements.ts";
 
 export const bookAndStudyRouter = Router();
 
@@ -307,7 +307,19 @@ bookAndStudyRouter.post("/books/:id/chapters/:chapterId/stream", requireAuth, as
     outline: string;
   }>;
 
-  const targetWords = Math.min(3500, Math.max(400, Number(req.body?.targetWords || 1200)));
+  const requestedWords = Math.min(3500, Math.max(400, Number(req.body?.targetWords || 1200)));
+  const ent = getEntitlements(req.user!.plan);
+  if (requestedWords > ent.maxChapterWords) {
+    return res.status(403).json({
+      error: `Chapters up to ${requestedWords.toLocaleString()} words require ULTIMATE Pro (${ent.name} supports up to ${ent.maxChapterWords.toLocaleString()} words per chapter).`,
+      code: "PLAN_LIMIT",
+      feature: "Long-Form Chapters",
+      requiredPlan: "pro",
+      limit: ent.maxChapterWords,
+      used: requestedWords,
+    });
+  }
+  const targetWords = requestedWords;
   const extraDirection = String(req.body?.direction || "").trim();
 
   res.setHeader("Content-Type", "text/event-stream");
@@ -369,6 +381,10 @@ bookAndStudyRouter.post("/books/:id/chapters/:chapterId/stream", requireAuth, as
 });
 
 bookAndStudyRouter.post("/books/:id/chapters/:chapterId/revise", requireAuth, async (req: AuthedRequest, res) => {
+  const revGate = checkFeatureAccess(req.user!.plan, "bookRevision");
+  if (revGate) {
+    return res.status(403).json(revGate);
+  }
   try {
     const book = db
       .prepare("SELECT * FROM books WHERE id = ? AND user_id = ?")
@@ -647,6 +663,10 @@ bookAndStudyRouter.post("/export/document", requireAuth, async (req: AuthedReque
     }
 
     if (format === "pdf") {
+      if (String(req.body?.source || "") === "book") {
+        const pdfGate = checkFeatureAccess(req.user!.plan, "bookPdfExport");
+        if (pdfGate) return res.status(403).json(pdfGate);
+      }
       const artifact = await generatePdfArtifact({
         title,
         filename: title,

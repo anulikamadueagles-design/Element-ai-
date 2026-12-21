@@ -319,6 +319,7 @@ export async function streamBookChapter(
     try {
       const data = await res.json();
       if (data?.error) msg = data.error;
+      notifyPlanLimit(data);
     } catch {
       // ignore
     }
@@ -362,6 +363,7 @@ export async function downloadDocumentExport(payload: {
   content: string;
   format: "pdf" | "md" | "txt" | "html" | "json";
   saveToMyFiles?: boolean;
+  source?: string;
 }) {
   const res = await apiFetch<{
     format: string;

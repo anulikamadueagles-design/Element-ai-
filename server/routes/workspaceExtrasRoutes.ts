@@ -239,6 +239,10 @@ workspaceExtrasRouter.post("/data/export", requireAuth, async (req: AuthedReques
   if (!["csv", "xlsx", "md"].includes(format)) {
     return res.status(400).json({ error: "Format must be csv, xlsx, or md." });
   }
+  if (format === "xlsx") {
+    const xlsxGate = checkFeatureAccess(req.user!.plan, "dataXlsxExport");
+    if (xlsxGate) return res.status(403).json(xlsxGate);
+  }
 
   let buffer: Buffer;
   let mimeType: string;

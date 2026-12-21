@@ -6,8 +6,9 @@ import * as XLSX from "xlsx";
 import { db, newId, nowIso } from "../db.ts";
 import { logAudit, requireAdmin, requireAuth } from "../auth.ts";
 import type { AuthedRequest } from "../auth.ts";
-import { formatGeminiError, generateContentWithFallback, getModelCatalog, isProviderConfigured } from "../providers.ts";
+import { formatGeminiError, generateContentWithFallback, getModelCatalog, isProviderConfigured, logUsage } from "../providers.ts";
 import { resolveSafePath, USER_FILES_DIR } from "../files.ts";
+import { checkFeatureAccess, checkQuota, getEntitlements } from "../entitlements.ts";
 
 export const ecosystemRouter = Router();
 
@@ -265,7 +266,20 @@ ecosystemRouter.post("/code/workspaces", requireAuth, (req: AuthedRequest, res) 
   const ts = nowIso();
   const name = String(req.body?.name || "Untitled Workspace");
   const language = String(req.body?.language || "javascript");
-  const files = req.body?.files || [{ name: "main.js", content: "// Write JavaScript to run in the isolated sandbox\nconsole.log('ULTIMATE AI Sandbox ready:', 2 + 2);\n" }];
+  const files = Array.isArray(req.body?.files)
+    ? req.body.files
+    : [{ name: "main.js", content: "// Write JavaScript to run in the isolated sandbox\nconsole.log('ULTIMATE AI Sandbox ready:', 2 + 2);\n" }];
+  const ent = getEntitlements(req.user!.plan);
+  if (files.length > ent.maxCodeFiles) {
+    return res.status(403).json({
+      error: `Your ${ent.name} plan allows up to ${ent.maxCodeFiles} files per Code Studio workspace.`,
+      code: "PLAN_LIMIT",
+      feature: "Multi-File Code Projects",
+      requiredPlan: ent.id === "free" ? "pro" : "business",
+      limit: ent.maxCodeFiles,
+      used: files.length,
+    });
+  }
   db.prepare(
     "INSERT INTO code_workspaces (id, user_id, project_id, name, language, files_json, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
   ).run(id, req.user!.id, req.body?.project_id || null, name, language, JSON.stringify(files), ts, ts);
@@ -274,8 +288,20 @@ ecosystemRouter.post("/code/workspaces", requireAuth, (req: AuthedRequest, res) 
 });
 
 ecosystemRouter.patch("/code/workspaces/:id", requireAuth, (req: AuthedRequest, res) => {
+  const files = Array.isArray(req.body?.files) ? req.body.files : [];
+  const ent = getEntitlements(req.user!.plan);
+  if (files.length > ent.maxCodeFiles) {
+    return res.status(403).json({
+      error: `Your ${ent.name} plan allows up to ${ent.maxCodeFiles} files per Code Studio workspace.`,
+      code: "PLAN_LIMIT",
+      feature: "Multi-File Code Projects",
+      requiredPlan: ent.id === "free" ? "pro" : "business",
+      limit: ent.maxCodeFiles,
+      used: files.length,
+    });
+  }
   db.prepare("UPDATE code_workspaces SET files_json = ?, language = ?, name = ?, updated_at = ? WHERE id = ? AND user_id = ?").run(
-    JSON.stringify(req.body?.files || []),
+    JSON.stringify(files),
     String(req.body?.language || "javascript"),
     String(req.body?.name || "Workspace"),
     nowIso(),
@@ -334,8 +360,21 @@ ecosystemRouter.post("/code/assist", requireAuth, async (req: AuthedRequest, res
   try {
     const code = String(req.body?.code || "");
     const language = String(req.body?.language || "typescript");
-    const action = String(req.body?.action || "explain"); // generate | explain | debug | optimize | refactor | review | tests | docs
+    const action = String(req.body?.action || "explain").toLowerCase(); // generate | explain | debug | optimize | refactor | review | tests | docs
     const prompt = String(req.body?.prompt || "");
+
+    const proCodeActions = new Set(["optimize", "refactor", "review", "tests", "docs"]);
+    if (proCodeActions.has(action)) {
+      const actionLabels: Record<string, string> = {
+        optimize: "Optimize",
+        refactor: "Refactor",
+        review: "Security Review",
+        tests: "Unit Tests",
+        docs: "Docs Generation",
+      };
+      const gate = checkFeatureAccess(req.user!.plan, "codeProActions", actionLabels[action] || action);
+      if (gate) return res.status(403).json(gate);
+    }
 
     const response = await generateContentWithFallback({
       contents: `Language: ${language}\nAction: ${action}\nInstructions: ${prompt}\n\nCode:\n\`\`\`${language}\n${code.slice(0, 30000)}\n\`\`\``,
@@ -426,6 +465,8 @@ ecosystemRouter.post("/data/parse", requireAuth, (req: AuthedRequest, res) => {
 
     let rows: Record<string, unknown>[] = [];
     if (fileId) {
+      const uploadGate = checkFeatureAccess(req.user!.plan, "dataFileUpload");
+      if (uploadGate) return res.status(403).json(uploadGate);
       const f = db
         .prepare("SELECT stored_name, original_name FROM files WHERE id = ? AND user_id = ?")
         .get(fileId, req.user!.id) as { stored_name: string; original_name: string } | undefined;
@@ -475,6 +516,11 @@ ecosystemRouter.post("/data/parse", requireAuth, (req: AuthedRequest, res) => {
 });
 
 ecosystemRouter.post("/data/analyze", requireAuth, async (req: AuthedRequest, res) => {
+  const quotaErr = checkQuota(req.user!.id, req.user!.plan, "dataAnalyses");
+  if (quotaErr) {
+    return res.status(429).json(quotaErr);
+  }
+  const startedAt = Date.now();
   try {
     const question = String(req.body?.question || "Summarize trends, anomalies, and key insights.");
     const stats = req.body?.stats || [];
@@ -483,7 +529,9 @@ ecosystemRouter.post("/data/analyze", requireAuth, async (req: AuthedRequest, re
     const response = await generateContentWithFallback({
       contents: `Dataset Column Statistics:\n${JSON.stringify(stats, null, 2)}\n\nSample Rows:\n${JSON.stringify(preview.slice(0, 20), null, 2)}\n\nUser Question: ${question}\n\nShow exact calculations, explain statistical methodology, suggest spreadsheet formulas if applicable, and output a structured analysis.`,
     });
-    return res.json({ analysis: response.text || "" });
+    const text = response.text || "";
+    logUsage(req.user!.id, "data_analyze", "gemini", "gemini-4-hydrogen", 0, Math.ceil(text.length / 4), Date.now() - startedAt, "ok");
+    return res.json({ analysis: text });
   } catch (err) {
     return res.status(500).json({ error: formatGeminiError(err) });
   }
@@ -796,6 +844,22 @@ ecosystemRouter.post("/translate", requireAuth, async (req: AuthedRequest, res) 
     const targetLang = String(req.body?.targetLang || "English");
     const localize = Boolean(req.body?.localize);
     if (!text) return res.status(400).json({ error: "Text to translate is required." });
+
+    const ent = getEntitlements(req.user!.plan);
+    if (localize) {
+      const locGate = checkFeatureAccess(req.user!.plan, "translateLocalization");
+      if (locGate) return res.status(403).json(locGate);
+    }
+    if (text.length > ent.maxTranslateChars) {
+      return res.status(403).json({
+        error: `Your ${ent.name} plan allows up to ${ent.maxTranslateChars.toLocaleString()} characters per translation. Upgrade for long-form translation.`,
+        code: "PLAN_LIMIT",
+        feature: "Long-Form Translation",
+        requiredPlan: ent.id === "free" ? "pro" : "business",
+        limit: ent.maxTranslateChars,
+        used: text.length,
+      });
+    }
 
     const response = await generateContentWithFallback({
       contents: `Detect source language (${sourceLang}) and translate accurately into ${targetLang}.${

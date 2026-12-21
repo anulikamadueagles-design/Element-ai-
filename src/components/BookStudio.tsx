@@ -5,6 +5,7 @@ import {
   BookOpen,
   Download,
   Loader2,
+  Lock,
   Plus,
   Save,
   Sparkles,
@@ -35,7 +36,18 @@ const WRITING_STYLES = [
   "Noir & Spare",
 ];
 
-export const BookStudio: React.FC<{ focusId?: string | null }> = ({ focusId }) => {
+export const BookStudio: React.FC<{ focusId?: string | null; userPlan?: string }> = ({
+  focusId,
+  userPlan = "free",
+}) => {
+  const isFree = userPlan === "free";
+  const openUpgrade = (feature: string, errorText: string) => {
+    window.dispatchEvent(
+      new CustomEvent("ultimate:plan-limit", {
+        detail: { code: "PLAN_LIMIT", feature, requiredPlan: "pro", error: errorText },
+      })
+    );
+  };
   const [books, setBooks] = useState<BookProject[]>([]);
   const [activeBookId, setActiveBookId] = useState<string | null>(null);
   const [activeChapterId, setActiveChapterId] = useState<string | null>(null);
@@ -345,11 +357,17 @@ export const BookStudio: React.FC<{ focusId?: string | null }> = ({ focusId }) =
         .filter(Boolean)
         .join("\n\n");
 
+      if (format === "pdf" && isFree) {
+        openUpgrade("Book PDF Export", "Print-ready PDF manuscript export requires ULTIMATE Pro.");
+        setExporting(null);
+        return;
+      }
       const res = await downloadDocumentExport({
         title: activeBook.title,
         content: compiled,
         format,
         saveToMyFiles: saveToDocs,
+        source: "book",
       });
       setNotice(
         res.savedFile
@@ -621,11 +639,21 @@ export const BookStudio: React.FC<{ focusId?: string | null }> = ({ focusId }) =
                       <button
                         key={fmt}
                         type="button"
-                        disabled={exporting !== null || activeBook.chapters.length === 0}
+                        disabled={exporting !== null || (activeBook.chapters.length === 0 && !(fmt === "pdf" && isFree))}
                         onClick={() => handleExportManuscript(fmt)}
-                        className="inline-flex items-center justify-center gap-1 rounded-lg border border-neutral-200 dark:border-white/10 py-1.5 text-xs font-medium uppercase hover:bg-neutral-100 dark:hover:bg-white/[0.06] disabled:opacity-40 whitespace-nowrap"
+                        className={`inline-flex items-center justify-center gap-1 rounded-lg border py-1.5 text-xs font-medium uppercase hover:bg-neutral-100 dark:hover:bg-white/[0.06] disabled:opacity-40 whitespace-nowrap ${
+                          fmt === "pdf" && isFree
+                            ? "border-amber-500/40 text-amber-700 dark:text-amber-400"
+                            : "border-neutral-200 dark:border-white/10"
+                        }`}
                       >
-                        {exporting === fmt ? <Loader2 className="h-3 w-3 animate-spin" /> : <Download className="h-3 w-3" />}
+                        {exporting === fmt ? (
+                          <Loader2 className="h-3 w-3 animate-spin" />
+                        ) : fmt === "pdf" && isFree ? (
+                          <Lock className="h-3 w-3" />
+                        ) : (
+                          <Download className="h-3 w-3" />
+                        )}
                         <span>{fmt}</span>
                       </button>
                     ))}
@@ -725,13 +753,20 @@ export const BookStudio: React.FC<{ focusId?: string | null }> = ({ focusId }) =
                   />
                   <select
                     value={targetWords}
-                    onChange={(e) => setTargetWords(Number(e.target.value))}
+                    onChange={(e) => {
+                      const val = Number(e.target.value);
+                      if (val > 1200 && isFree) {
+                        openUpgrade("Long-Form Chapters", "Chapters over 1,200 words require ULTIMATE Pro.");
+                        return;
+                      }
+                      setTargetWords(val);
+                    }}
                     className="rounded-lg border border-neutral-200 dark:border-white/[0.1] bg-neutral-50 dark:bg-[#0d0e14] px-3 py-1.5 text-xs tabular-nums"
                   >
                     <option value={700}>~700 words</option>
                     <option value={1200}>~1,200 words</option>
-                    <option value={2000}>~2,000 words</option>
-                    <option value={3000}>~3,000 words</option>
+                    <option value={2000}>{isFree ? "~2,000 words (Pro)" : "~2,000 words"}</option>
+                    <option value={3000}>{isFree ? "~3,000 words (Pro)" : "~3,000 words"}</option>
                   </select>
                 </div>
 
@@ -753,12 +788,24 @@ export const BookStudio: React.FC<{ focusId?: string | null }> = ({ focusId }) =
                   />
                   <button
                     type="button"
-                    onClick={handleReviseChapter}
-                    disabled={revising || !revisionPrompt.trim() || !draftContent.trim()}
+                    onClick={() => {
+                      if (isFree) {
+                        openUpgrade("AI Manuscript Revision", "AI Manuscript Revision in Book Studio requires ULTIMATE Pro.");
+                        return;
+                      }
+                      handleReviseChapter();
+                    }}
+                    disabled={!isFree && (revising || !revisionPrompt.trim() || !draftContent.trim())}
                     className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white px-4 py-2 text-xs font-semibold disabled:opacity-50 whitespace-nowrap shrink-0"
                   >
-                    {revising ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Wand2 className="h-3.5 w-3.5" />}
-                    <span>Revise Chapter</span>
+                    {revising ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : isFree ? (
+                      <Lock className="h-3.5 w-3.5" />
+                    ) : (
+                      <Wand2 className="h-3.5 w-3.5" />
+                    )}
+                    <span>{isFree ? "Revise Chapter (Pro)" : "Revise Chapter"}</span>
                   </button>
                 </div>
               </div>

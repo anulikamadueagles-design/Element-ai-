@@ -14,11 +14,13 @@ import { detectSensitiveData, redactSensitiveText } from "../src/lib/redaction.t
 import { checkFeatureAccess, checkQuota, getUserUsage } from "../server/entitlements.ts";
 import {
   computeServerAmount,
+  getSelarLink,
   isAllowedSelarUrl,
   verifyPaystackSignature,
   verifySelarWebhookSecret,
   verifyStripeSignature,
 } from "../server/routes/billingRoutes.ts";
+import { POWER_SUITE_TOOLS, escapeHtmlForExport } from "../server/routes/powerSuiteRoutes.ts";
 
 initDatabase();
 
@@ -260,4 +262,94 @@ test("Selar URL allowlist accepts official HTTPS domains and webhook secret uses
   assert.equal(verifySelarWebhookSecret("wrong_secret_value", undefined, secret), false);
   assert.equal(verifySelarWebhookSecret(undefined, undefined, secret), false);
   assert.equal(verifySelarWebhookSecret("short", undefined, "short"), false);
+
+  assert.equal(getSelarLink("pro", "monthly"), "https://selar.com/nmuck4a931");
+  assert.equal(getSelarLink("pro", "annual"), "https://selar.com/1wll45y478");
+  assert.equal(getSelarLink("business", "monthly"), "https://selar.com/e83ati6579");
+  assert.equal(getSelarLink("business", "annual"), "https://selar.com/o61udkc771");
+});
+
+test("Studio entitlements gate Code Studio, Book Studio, Data Lab, Translate, and Video Translate on Free and unlock on Pro", () => {
+  const userId = createTestUser("studios_ent");
+  try {
+    // Code Studio, Book Studio, Data Lab, Translate & Video Translate locks on Free
+    assert.equal(checkFeatureAccess("free", "codeProActions", "Security Review")?.code, "PLAN_LIMIT");
+    assert.equal(checkFeatureAccess("free", "bookRevision")?.code, "PLAN_LIMIT");
+    assert.equal(checkFeatureAccess("free", "bookPdfExport")?.code, "PLAN_LIMIT");
+    assert.equal(checkFeatureAccess("free", "dataFileUpload")?.code, "PLAN_LIMIT");
+    assert.equal(checkFeatureAccess("free", "dataXlsxExport")?.code, "PLAN_LIMIT");
+    assert.equal(checkFeatureAccess("free", "videoTranslate")?.code, "PLAN_LIMIT");
+    assert.equal(checkFeatureAccess("free", "translateLocalization")?.code, "PLAN_LIMIT");
+
+    // Unlocked on Pro
+    assert.equal(checkFeatureAccess("pro", "codeProActions", "Security Review"), null);
+    assert.equal(checkFeatureAccess("pro", "bookRevision"), null);
+    assert.equal(checkFeatureAccess("pro", "bookPdfExport"), null);
+    assert.equal(checkFeatureAccess("pro", "dataFileUpload"), null);
+    assert.equal(checkFeatureAccess("pro", "dataXlsxExport"), null);
+    assert.equal(checkFeatureAccess("pro", "videoTranslate"), null);
+    assert.equal(checkFeatureAccess("pro", "translateLocalization"), null);
+
+    // Data Lab daily quota: 2 on Free, unlocked on Pro
+    assert.equal(checkQuota(userId, "free", "dataAnalyses"), null);
+    const ts = nowIso();
+    db.prepare(
+      "INSERT INTO usage_logs (id, user_id, feature, provider, model_id, tokens_in, tokens_out, latency_ms, status, created_at) VALUES (?, ?, 'data_analyze', 'gemini', 'gemini-4-hydrogen', 0, 10, 100, 'ok', ?)"
+    ).run(newId("use_t"), userId, ts);
+    db.prepare(
+      "INSERT INTO usage_logs (id, user_id, feature, provider, model_id, tokens_in, tokens_out, latency_ms, status, created_at) VALUES (?, ?, 'data_analyze', 'gemini', 'gemini-4-hydrogen', 0, 10, 100, 'ok', ?)"
+    ).run(newId("use_t"), userId, ts);
+    assert.equal(getUserUsage(userId).dataAnalysesToday, 2);
+    assert.equal(checkQuota(userId, "free", "dataAnalyses")?.code, "PLAN_LIMIT");
+    assert.equal(checkQuota(userId, "pro", "dataAnalyses"), null);
+  } finally {
+    db.prepare("DELETE FROM usage_logs WHERE user_id = ?").run(userId);
+    db.prepare("DELETE FROM users WHERE id = ?").run(userId);
+  }
+});
+
+test("AI Power Suite registers 40 unique tools, escapes HTML exports, and isolates saved runs per user", () => {
+  assert.equal(POWER_SUITE_TOOLS.length, 40, `Expected 40 Power Suite tools, got ${POWER_SUITE_TOOLS.length}`);
+  const uniqueIds = new Set(POWER_SUITE_TOOLS.map((t) => t.id));
+  assert.equal(uniqueIds.size, 40, "Every Power Suite tool ID must be unique");
+
+  for (const t of POWER_SUITE_TOOLS) {
+    assert.ok(t.id && t.id.length > 1, `Tool ID ${t.id} must be valid`);
+    assert.ok(t.name && t.name.length > 2, `Tool name ${t.name} must be valid`);
+    assert.ok(t.tagline && t.tagline.length > 5, `Tool tagline for ${t.id} must be valid`);
+    assert.ok(t.primaryLabel && t.primaryLabel.length > 2, `Tool primaryLabel for ${t.id} must be valid`);
+    assert.ok(
+      ["Business", "Career", "Content", "Technical", "Research", "Productivity"].includes(t.category),
+      `Tool category ${t.category} must be in allowed categories`
+    );
+  }
+
+  const escaped = escapeHtmlForExport(`<script>alert("x&y")</script>'test'`);
+  assert.ok(!escaped.includes("<script>"));
+  assert.ok(escaped.includes("&lt;script&gt;"));
+  assert.ok(escaped.includes("&quot;x&amp;y&quot;"));
+  assert.ok(escaped.includes("&#39;test&#39;"));
+
+  const u1 = createTestUser("suite1");
+  const u2 = createTestUser("suite2");
+  const runId = newId("suite_t");
+  const ts = nowIso();
+  try {
+    db.prepare(
+      `INSERT INTO power_suite_runs (id, user_id, tool_id, title, inputs_json, output_markdown, output_meta_json, created_at)
+       VALUES (?, ?, 'slides', 'Pitch Deck', '{}', '# Pitch', '{}', ?)`
+    ).run(runId, u1, ts);
+
+    const u1Rows = db.prepare("SELECT id FROM power_suite_runs WHERE user_id = ?").all(u1) as Array<{ id: string }>;
+    const u2Rows = db.prepare("SELECT id FROM power_suite_runs WHERE user_id = ?").all(u2) as Array<{ id: string }>;
+    assert.equal(u1Rows.length, 1);
+    assert.equal(u2Rows.length, 0);
+
+    db.prepare("DELETE FROM users WHERE id = ?").run(u1);
+    const afterCascade = db.prepare("SELECT id FROM power_suite_runs WHERE id = ?").get(runId);
+    assert.equal(afterCascade, undefined, "Power Suite runs must cascade-delete with user");
+  } finally {
+    db.prepare("DELETE FROM power_suite_runs WHERE id = ?").run(runId);
+    db.prepare("DELETE FROM users WHERE id IN (?, ?)").run(u1, u2);
+  }
 });

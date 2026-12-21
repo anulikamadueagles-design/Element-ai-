@@ -8,6 +8,7 @@ import { ArtifactList, ImageLightboxModal, LightboxImageData } from "./component
 import { MarkdownRenderer } from "./components/MarkdownRenderer";
 import { BookStudio } from "./components/BookStudio";
 import { PromptLibraryStudio } from "./components/PromptLibraryStudio";
+import { PowerSuiteStudio } from "./components/PowerSuiteStudio";
 import { SolarEmblem } from "./components/SolarEmblem";
 import { OfflineIndicator, PWAInstallButton } from "./components/PWAControls";
 import { UpgradeModal } from "./components/UpgradeModal";
@@ -72,6 +73,7 @@ import {
   Sparkles,
   Sun,
   Trash2,
+  Wand2,
   X,
   ExternalLink,
 } from "lucide-react";
@@ -467,6 +469,7 @@ export default function App() {
   ];
 
   const featuredCards: Array<{ id: WorkspaceId; label: string; badge: string; icon: React.ReactNode }> = [
+    { id: "suite", label: "AI Power Suite", badge: "40 TOOLS", icon: <Wand2 className="h-4 w-4 shrink-0" /> },
     { id: "images", label: "Creative Studio", badge: "IMAGE AI", icon: <ImageIcon className="h-4 w-4 shrink-0" /> },
     { id: "books", label: "Book Studio", badge: "NOVEL & PDF", icon: <BookOpen className="h-4 w-4 shrink-0" /> },
   ];
@@ -1009,20 +1012,20 @@ export default function App() {
             />
           )}
           {workspace === "research" && <ResearchStudio focusId={focusRecordId} />}
-          {workspace === "books" && <BookStudio focusId={focusRecordId} />}
+          {workspace === "books" && <BookStudio focusId={focusRecordId} userPlan={user.plan} />}
           {workspace === "images" && <ImageStudio focusId={focusRecordId} />}
-          {workspace === "video" && <VideoStudio />}
+          {workspace === "video" && <VideoStudio userPlan={user.plan} />}
           {workspace === "voice" && <VoiceStudio />}
           {workspace === "documents" && <DocumentsStudio focusId={focusRecordId} />}
           {workspace === "coding" && <CodingStudio userPlan={user.plan} />}
-          {workspace === "data" && <DataStudio />}
+          {workspace === "data" && <DataStudio userPlan={user.plan} />}
           {workspace === "agents" && <AgentsStudio focusId={focusRecordId} />}
           {workspace === "projects" && <ProjectsStudio onOpenProjectChat={(pid) => handleNewChat(pid)} />}
           {workspace === "writing" && <WritingStudio />}
           {workspace === "education" && <EducationStudio />}
           {workspace === "social" && <SocialStudio />}
           {workspace === "productivity" && <ProductivityStudio />}
-          {workspace === "translate" && <TranslationStudio />}
+          {workspace === "translate" && <TranslationStudio userPlan={user.plan} />}
           {workspace === "prompts" && (
             <PromptLibraryStudio
               onLaunchInChat={(text, kind) => {
@@ -1033,6 +1036,7 @@ export default function App() {
               onLaunchWorkspace={(ws) => setWorkspace(ws)}
             />
           )}
+          {workspace === "suite" && <PowerSuiteStudio />}
           {workspace === "memory" && <MemoryView user={user} onUserUpdated={setUser} />}
           {workspace === "settings" && (
             <SettingsView

@@ -399,10 +399,21 @@ export interface PlanEntitlements {
   messagesPerDay: number;
   researchPerDay: number;
   imagesPerDay: number;
+  dataAnalysesPerDay: number;
   maxBooks: number;
+  maxChapterWords: number;
+  maxCodeFiles: number;
+  maxTranslateChars: number;
   allowedTiers: string[];
   compareMode: boolean;
   pythonExecution: boolean;
+  codeProActions: boolean;
+  bookRevision: boolean;
+  bookPdfExport: boolean;
+  dataFileUpload: boolean;
+  dataXlsxExport: boolean;
+  videoTranslate: boolean;
+  translateLocalization: boolean;
   priorityRouting: boolean;
   highlights: string[];
 }
@@ -411,6 +422,7 @@ export interface UsageSnapshot {
   messagesToday: number;
   researchToday: number;
   imagesToday: number;
+  dataAnalysesToday: number;
   booksTotal: number;
   resetsAt: string;
 }
@@ -461,6 +473,45 @@ export interface PlanLimitDetail {
   used?: number;
 }
 
+export interface SlideDeckItem {
+  title: string;
+  subtitle?: string;
+  bullets: string[];
+  notes?: string;
+}
+
+export interface PowerSuiteTool {
+  id: string;
+  name: string;
+  category: "Business" | "Career" | "Content" | "Technical" | "Research" | "Productivity";
+  tagline: string;
+  primaryLabel: string;
+  primaryPlaceholder: string;
+  secondaryLabel?: string;
+  secondaryPlaceholder?: string;
+  optionLabel?: string;
+  options?: string[];
+}
+
+export interface PowerSuiteRun {
+  id: string;
+  tool_id: string;
+  title: string;
+  inputs?: { primaryInput?: string; secondaryInput?: string; option?: string };
+  output_markdown: string;
+  meta?: {
+    option?: string;
+    deckTitle?: string;
+    slides?: SlideDeckItem[];
+    htmlFilename?: string;
+    htmlExport?: string;
+    svgDataUri?: string;
+    svgMarkup?: string;
+    svgFilename?: string;
+  };
+  created_at: string;
+}
+
 export type WorkspaceId =
   | "chat"
   | "research"
@@ -480,5 +531,6 @@ export type WorkspaceId =
   | "translate"
   | "prompts"
   | "memory"
+  | "suite"
   | "settings"
   | "admin";

@@ -14,6 +14,7 @@ import {
   GraduationCap,
   Languages,
   Loader2,
+  Lock,
   PenTool,
   Play,
   Plus,
@@ -157,7 +158,20 @@ export const CodingStudio: React.FC<{ userPlan?: string }> = ({ userPlan = "free
     }
   };
 
+  const isFree = userPlan === "free";
+  const openUpgrade = (feature: string, errorText: string) => {
+    window.dispatchEvent(
+      new CustomEvent("ultimate:plan-limit", {
+        detail: { code: "PLAN_LIMIT", feature, requiredPlan: "pro", error: errorText },
+      })
+    );
+  };
+
   const addFile = () => {
+    if (isFree && files.length >= 3) {
+      openUpgrade("Multi-File Code Projects", "Your Free plan allows up to 3 files per Code Studio workspace.");
+      return;
+    }
     const extMap: Record<string, string> = { javascript: "js", typescript: "ts", python: "py", html: "html", sql: "sql", go: "go", rust: "rs" };
     const ext = extMap[language] || "txt";
     setFiles((prev) => [...prev, { name: `module_${prev.length + 1}.${ext}`, content: "" }]);
@@ -370,25 +384,39 @@ export const CodingStudio: React.FC<{ userPlan?: string }> = ({ userPlan = "free
           <div className="lg:col-span-5 rounded-2xl border border-neutral-200 dark:border-white/[0.08] bg-white dark:bg-[#12141c] p-4 space-y-3">
             <div className="flex flex-wrap gap-1.5">
               {[
-                { id: "explain", label: "Explain" },
-                { id: "debug", label: "Debug" },
-                { id: "optimize", label: "Optimize" },
-                { id: "refactor", label: "Refactor" },
-                { id: "review", label: "Security Review" },
-                { id: "tests", label: "Unit Tests" },
-                { id: "generate", label: "Generate" },
-              ].map((a) => (
-                <button
-                  key={a.id}
-                  type="button"
-                  onClick={() => setAction(a.id)}
-                  className={`px-2.5 py-1 rounded-md text-xs font-medium ${
-                    action === a.id ? "bg-amber-600 hover:bg-amber-500 text-white" : "bg-neutral-100 dark:bg-[#08090d] text-neutral-600 dark:text-neutral-400"
-                  }`}
-                >
-                  {a.label}
-                </button>
-              ))}
+                { id: "explain", label: "Explain", pro: false },
+                { id: "debug", label: "Debug", pro: false },
+                { id: "generate", label: "Generate", pro: false },
+                { id: "optimize", label: "Optimize", pro: true },
+                { id: "refactor", label: "Refactor", pro: true },
+                { id: "review", label: "Security Review", pro: true },
+                { id: "tests", label: "Unit Tests", pro: true },
+              ].map((a) => {
+                const locked = a.pro && isFree;
+                return (
+                  <button
+                    key={a.id}
+                    type="button"
+                    onClick={() => {
+                      if (locked) {
+                        openUpgrade("Code Studio Pro Actions", `${a.label} in Code Studio requires ULTIMATE Pro.`);
+                        return;
+                      }
+                      setAction(a.id);
+                    }}
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium ${
+                      action === a.id
+                        ? "bg-amber-600 hover:bg-amber-500 text-white"
+                        : locked
+                        ? "bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/30"
+                        : "bg-neutral-100 dark:bg-[#08090d] text-neutral-600 dark:text-neutral-400"
+                    }`}
+                  >
+                    {locked && <Lock className="h-3 w-3 shrink-0" />}
+                    <span>{a.label}</span>
+                  </button>
+                );
+              })}
             </div>
             <div className="flex gap-2">
               <input
@@ -419,7 +447,15 @@ export const CodingStudio: React.FC<{ userPlan?: string }> = ({ userPlan = "free
 };
 
 // 2. DATA ANALYSIS & SPREADSHEET INTELLIGENCE
-export const DataStudio: React.FC = () => {
+export const DataStudio: React.FC<{ userPlan?: string }> = ({ userPlan = "free" }) => {
+  const isFree = userPlan === "free";
+  const openUpgrade = (feature: string, errorText: string) => {
+    window.dispatchEvent(
+      new CustomEvent("ultimate:plan-limit", {
+        detail: { code: "PLAN_LIMIT", feature, requiredPlan: "pro", error: errorText },
+      })
+    );
+  };
   const [csvText, setCsvText] = useState(
     "Month,Revenue,Expenses,ActiveUsers\nJan,42000,28000,1200\nFeb,48500,29500,1450\nMar,53200,31000,1690\nApr,61000,33200,2040\nMay,67400,35100,2420\nJun,75800,37800,2890"
   );
@@ -431,9 +467,11 @@ export const DataStudio: React.FC = () => {
   } | null>(null);
   const [question, setQuestion] = useState("Calculate monthly profit margins, growth rate, and forecast next quarter.");
   const [analysis, setAnalysis] = useState("");
+  const [dataError, setDataError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
   const parseCsv = async (fileId?: string) => {
+    setDataError(null);
     const res = await apiFetch<NonNullable<typeof parsed>>("/api/data/parse", {
       method: "POST",
       body: JSON.stringify(fileId ? { fileId } : { csvText }),
@@ -447,21 +485,33 @@ export const DataStudio: React.FC = () => {
 
   const handleUploadDataset = async (file: File | undefined) => {
     if (!file) return;
-    const fd = new FormData();
-    fd.append("file", file);
-    const up = await apiFetch<{ file: FileRecord }>("/api/files/upload", { method: "POST", body: fd });
-    await parseCsv(up.file.id);
+    if (isFree) {
+      openUpgrade("Data Lab File Upload", "Uploading CSV / Excel files to Data Lab requires ULTIMATE Pro.");
+      return;
+    }
+    setDataError(null);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      const up = await apiFetch<{ file: FileRecord }>("/api/files/upload", { method: "POST", body: fd });
+      await parseCsv(up.file.id);
+    } catch (err) {
+      setDataError(err instanceof Error ? err.message : "Upload failed");
+    }
   };
 
   const runAnalysis = async () => {
     if (!parsed) return;
     setLoading(true);
+    setDataError(null);
     try {
       const res = await apiFetch<{ analysis: string }>("/api/data/analyze", {
         method: "POST",
         body: JSON.stringify({ question, stats: parsed.stats, preview: parsed.preview }),
       });
       setAnalysis(res.analysis);
+    } catch (err) {
+      setDataError(err instanceof Error ? err.message : "Analysis failed");
     } finally {
       setLoading(false);
     }
@@ -481,12 +531,28 @@ export const DataStudio: React.FC = () => {
               Upload CSV or Excel datasets for statistical diagnostics, chart visualization, formulas, and natural-language querying.
             </p>
           </div>
-          <label className="inline-flex items-center gap-2 rounded-lg bg-amber-600 hover:bg-amber-500 px-4 py-2 text-xs font-semibold text-white cursor-pointer">
-            <FileSpreadsheet className="h-4 w-4" />
-            <span>Upload CSV / XLSX</span>
-            <input type="file" accept=".csv,.xlsx,.xls" className="hidden" onChange={(e) => handleUploadDataset(e.target.files?.[0])} />
-          </label>
+          {isFree ? (
+            <button
+              type="button"
+              onClick={() => openUpgrade("Data Lab File Upload", "Uploading CSV / Excel files to Data Lab requires ULTIMATE Pro.")}
+              className="inline-flex items-center gap-2 rounded-lg border border-amber-500/50 bg-amber-500/10 hover:bg-amber-500/20 px-4 py-2 text-xs font-semibold text-amber-700 dark:text-amber-300"
+            >
+              <Lock className="h-3.5 w-3.5" />
+              <span>Upload CSV / XLSX (Pro)</span>
+            </button>
+          ) : (
+            <label className="inline-flex items-center gap-2 rounded-lg bg-amber-600 hover:bg-amber-500 px-4 py-2 text-xs font-semibold text-white cursor-pointer">
+              <FileSpreadsheet className="h-4 w-4" />
+              <span>Upload CSV / XLSX</span>
+              <input type="file" accept=".csv,.xlsx,.xls" className="hidden" onChange={(e) => handleUploadDataset(e.target.files?.[0])} />
+            </label>
+          )}
         </div>
+        {dataError && (
+          <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-2.5 text-xs text-red-600 dark:text-red-300">
+            {dataError}
+          </div>
+        )}
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <div className="lg:col-span-5 rounded-2xl border border-neutral-200 dark:border-white/[0.08] bg-white dark:bg-[#12141c] p-4 space-y-3">
@@ -576,31 +642,46 @@ export const DataStudio: React.FC = () => {
             </div>
             {parsed && (
               <div className="flex flex-wrap items-center gap-1.5">
-                {(["csv", "xlsx", "md"] as const).map((fmt) => (
-                  <button
-                    key={fmt}
-                    type="button"
-                    onClick={async () => {
-                      const res = await apiFetch<{ downloadUrl: string; filename: string }>("/api/data/export", {
-                        method: "POST",
-                        body: JSON.stringify({
-                          filename: "dataset-report",
-                          format: fmt,
-                          rows: parsed.preview,
-                          narrative: analysis,
-                        }),
-                      });
-                      const a = document.createElement("a");
-                      a.href = res.downloadUrl;
-                      a.download = res.filename;
-                      a.click();
-                    }}
-                    className="inline-flex items-center gap-1 rounded-lg bg-accent-soft border border-accent px-2.5 py-1 text-xs font-medium text-accent whitespace-nowrap shrink-0"
-                  >
-                    <Download className="h-3 w-3" />
-                    {fmt === "md" ? "Report (.md)" : `Export ${fmt.toUpperCase()}`}
-                  </button>
-                ))}
+                {(["csv", "xlsx", "md"] as const).map((fmt) => {
+                  const locked = fmt === "xlsx" && isFree;
+                  return (
+                    <button
+                      key={fmt}
+                      type="button"
+                      onClick={async () => {
+                        if (locked) {
+                          openUpgrade("Data Lab Excel Export", "Excel (.xlsx) export in Data Lab requires ULTIMATE Pro.");
+                          return;
+                        }
+                        try {
+                          const res = await apiFetch<{ downloadUrl: string; filename: string }>("/api/data/export", {
+                            method: "POST",
+                            body: JSON.stringify({
+                              filename: "dataset-report",
+                              format: fmt,
+                              rows: parsed.preview,
+                              narrative: analysis,
+                            }),
+                          });
+                          const a = document.createElement("a");
+                          a.href = res.downloadUrl;
+                          a.download = res.filename;
+                          a.click();
+                        } catch (err) {
+                          setDataError(err instanceof Error ? err.message : "Export failed");
+                        }
+                      }}
+                      className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-medium whitespace-nowrap shrink-0 ${
+                        locked
+                          ? "border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-400"
+                          : "bg-accent-soft border-accent text-accent"
+                      }`}
+                    >
+                      {locked ? <Lock className="h-3 w-3" /> : <Download className="h-3 w-3" />}
+                      {fmt === "md" ? "Report (.md)" : locked ? "XLSX (Pro)" : `Export ${fmt.toUpperCase()}`}
+                    </button>
+                  );
+                })}
               </div>
             )}
           </div>
@@ -1664,23 +1745,40 @@ export const ProductivityStudio: React.FC = () => {
 };
 
 // 9. MULTILINGUAL TRANSLATION STUDIO
-export const TranslationStudio: React.FC = () => {
+export const TranslationStudio: React.FC<{ userPlan?: string }> = ({ userPlan = "free" }) => {
+  const isFree = userPlan === "free";
+  const maxChars = userPlan === "enterprise" ? 50000 : userPlan === "business" ? 25000 : userPlan === "pro" ? 10000 : 1500;
+  const openUpgrade = (feature: string, errorText: string) => {
+    window.dispatchEvent(
+      new CustomEvent("ultimate:plan-limit", {
+        detail: { code: "PLAN_LIMIT", feature, requiredPlan: "pro", error: errorText },
+      })
+    );
+  };
   const [text, setText] = useState("");
   const [targetLang, setTargetLang] = useState("Yoruba");
-  const [localize, setLocalize] = useState(true);
+  const [localize, setLocalize] = useState(!isFree);
   const [output, setOutput] = useState("");
+  const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
   const runTranslate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!text.trim()) return;
+    if (text.length > maxChars) {
+      openUpgrade("Long-Form Translation", `Your plan allows up to ${maxChars.toLocaleString()} characters per translation. Upgrade for long-form translation.`);
+      return;
+    }
     setLoading(true);
+    setError(null);
     try {
       const res = await apiFetch<{ translation: string }>("/api/translate", {
         method: "POST",
-        body: JSON.stringify({ text, targetLang, localize }),
+        body: JSON.stringify({ text, targetLang, localize: isFree ? false : localize }),
       });
       setOutput(res.translation);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Translation failed");
     } finally {
       setLoading(false);
     }
@@ -1690,11 +1788,17 @@ export const TranslationStudio: React.FC = () => {
     <div className="h-full overflow-y-auto p-4 md:p-8">
       <div className="mx-auto max-w-4xl space-y-6">
         <div>
-          <h1 className="font-display text-2xl font-bold tracking-tight">Multilingual Translation & Localization</h1>
+          <h1 className="font-display text-2xl font-bold tracking-tight">Multilingual Translation &amp; Localization</h1>
           <p className="text-sm text-neutral-500 dark:text-neutral-400">
             Language detection, natural localization, and translation across global and Nigerian languages.
           </p>
         </div>
+
+        {error && (
+          <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-2.5 text-xs text-red-600 dark:text-red-300">
+            {error}
+          </div>
+        )}
 
         <form onSubmit={runTranslate} className="rounded-2xl border border-neutral-200 dark:border-white/[0.08] bg-white dark:bg-[#12141c] p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1703,12 +1807,42 @@ export const TranslationStudio: React.FC = () => {
                 <option key={l} value={l}>Target: {l}</option>
               ))}
             </select>
-            <label className="inline-flex items-center gap-2 text-xs">
-              <input type="checkbox" checked={localize} onChange={(e) => setLocalize(e.target.checked)} className="accent-red-600" />
-              <span>Natural cultural localization</span>
+            <label className="inline-flex items-center gap-2 text-xs cursor-pointer">
+              <input
+                type="checkbox"
+                checked={isFree ? false : localize}
+                onChange={(e) => {
+                  if (isFree) {
+                    openUpgrade("Cultural Localization", "Natural cultural localization requires ULTIMATE Pro.");
+                    return;
+                  }
+                  setLocalize(e.target.checked);
+                }}
+                className="accent-amber-600"
+              />
+              <span className="inline-flex items-center gap-1">
+                {isFree && <Lock className="h-3 w-3 text-amber-600 dark:text-amber-400" />}
+                <span>Natural cultural localization{isFree ? " (Pro)" : ""}</span>
+              </span>
             </label>
           </div>
-          <textarea rows={5} value={text} onChange={(e) => setText(e.target.value)} placeholder="Enter text, website copy, or conversation transcript to translate..." className="w-full rounded-lg border border-neutral-200 dark:border-white/[0.1] bg-neutral-50 dark:bg-[#0d0e14] p-3 text-sm" />
+          <div className="space-y-1">
+            <textarea rows={5} value={text} onChange={(e) => setText(e.target.value)} placeholder="Enter text, website copy, or conversation transcript to translate..." className="w-full rounded-lg border border-neutral-200 dark:border-white/[0.1] bg-neutral-50 dark:bg-[#0d0e14] p-3 text-sm" />
+            <div className="flex items-center justify-between text-[11px] tabular-nums">
+              <span className={text.length > maxChars ? "text-red-500 font-medium" : "text-neutral-500"}>
+                {text.length.toLocaleString()} / {maxChars.toLocaleString()} chars
+              </span>
+              {isFree && (
+                <button
+                  type="button"
+                  onClick={() => openUpgrade("Long-Form Translation", "Upgrade to Pro for up to 10,000 characters per translation and natural cultural localization.")}
+                  className="text-amber-700 dark:text-amber-400 hover:underline font-medium"
+                >
+                  Unlock 10,000 chars + localization
+                </button>
+              )}
+            </div>
+          </div>
           <button type="submit" disabled={loading || !text.trim()} className="inline-flex items-center gap-2 rounded-lg bg-amber-600 hover:bg-amber-500 px-5 py-2 text-xs font-semibold text-white">
             <Languages className="h-4 w-4" />
             <span>{loading ? "Translating..." : "Translate"}</span>

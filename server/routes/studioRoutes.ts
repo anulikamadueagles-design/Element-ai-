@@ -16,7 +16,7 @@ import {
   streamHighDetailSvg,
 } from "../providers.ts";
 import { GENERATED_MEDIA_DIR, resolveSafePath, uploadMiddleware } from "../files.ts";
-import { checkQuota } from "../entitlements.ts";
+import { checkFeatureAccess, checkQuota } from "../entitlements.ts";
 
 export const studioRouter = Router();
 
@@ -463,26 +463,40 @@ studioRouter.post("/media/video/storyboard", requireAuth, async (req: AuthedRequ
   }
 });
 
-studioRouter.post("/media/video/analyze", requireAuth, uploadMiddleware.single("video"), async (req: AuthedRequest, res) => {
-  try {
-    if (!req.file) return res.status(400).json({ error: "Upload a video file first." });
-    const task = String(req.body?.task || "Summarize scenes, transcribe dialogue, and generate timestamped subtitles.");
-    const safePath = req.file.path;
-    const b64 = fs.readFileSync(safePath).toString("base64");
+studioRouter.post(
+  "/media/video/analyze",
+  requireAuth,
+  (req: AuthedRequest, res, next) => {
+    const gate = checkFeatureAccess(req.user!.plan, "videoTranslate");
+    if (gate) return res.status(403).json(gate);
+    next();
+  },
+  uploadMiddleware.single("video"),
+  async (req: AuthedRequest, res) => {
+    try {
+      if (!req.file) return res.status(400).json({ error: "Upload a video file first." });
+      const targetLang = String(req.body?.targetLang || "").trim();
+      const baseTask = String(req.body?.task || "Summarize scenes, transcribe dialogue, and generate timestamped subtitles.");
+      const task = targetLang
+        ? `${baseTask}\nTranslate all spoken dialogue and timestamped SRT subtitles accurately into ${targetLang}.`
+        : baseTask;
+      const safePath = req.file.path;
+      const b64 = fs.readFileSync(safePath).toString("base64");
 
-    const response = await generateContentWithFallback({
-      contents: {
-        parts: [
-          { inlineData: { mimeType: req.file.mimetype || "video/mp4", data: b64 } },
-          { text: task },
-        ],
-      },
-    });
-    return res.json({ analysis: response.text || "" });
-  } catch (err) {
-    return res.status(500).json({ error: formatGeminiError(err) });
+      const response = await generateContentWithFallback({
+        contents: {
+          parts: [
+            { inlineData: { mimeType: req.file.mimetype || "video/mp4", data: b64 } },
+            { text: task },
+          ],
+        },
+      });
+      return res.json({ analysis: response.text || "" });
+    } catch (err) {
+      return res.status(500).json({ error: formatGeminiError(err) });
+    }
   }
-});
+);
 
 // 4. Voice STT & TTS (v1beta probe)
 studioRouter.post("/voice/transcribe", requireAuth, async (req: AuthedRequest, res) => {

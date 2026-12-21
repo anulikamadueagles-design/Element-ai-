@@ -46,10 +46,10 @@ export function getSelarLink(planId: "pro" | "business", cadence: "monthly" | "a
   if (dbUrl && isAllowedSelarUrl(dbUrl)) return dbUrl;
 
   const envMap: Record<string, string | undefined> = {
-    "pro:monthly": process.env.SELAR_PRO_MONTHLY_URL,
-    "pro:annual": process.env.SELAR_PRO_ANNUAL_URL,
-    "business:monthly": process.env.SELAR_BUSINESS_MONTHLY_URL,
-    "business:annual": process.env.SELAR_BUSINESS_ANNUAL_URL,
+    "pro:monthly": process.env.SELAR_PRO_MONTHLY_URL || "https://selar.com/nmuck4a931",
+    "pro:annual": process.env.SELAR_PRO_ANNUAL_URL || "https://selar.com/1wll45y478",
+    "business:monthly": process.env.SELAR_BUSINESS_MONTHLY_URL || "https://selar.com/e83ati6579",
+    "business:annual": process.env.SELAR_BUSINESS_ANNUAL_URL || "https://selar.com/o61udkc771",
   };
   const envUrl = String(envMap[`${planId}:${cadence}`] || "").trim();
   return envUrl && isAllowedSelarUrl(envUrl) ? envUrl : "";

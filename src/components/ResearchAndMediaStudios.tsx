@@ -14,6 +14,7 @@ import {
   FileText,
   Image as ImageIcon,
   Loader2,
+  Lock,
   Maximize2,
   Mic,
   MicOff,
@@ -912,10 +913,24 @@ export const ImageStudio: React.FC<{ focusId?: string | null }> = ({ focusId }) 
   );
 };
 
-// 3. VIDEO SCRIPTING & ANALYSIS STUDIO
-export const VideoStudio: React.FC = () => {
+// 3. VIDEO SCRIPTING, ANALYSIS & TRANSLATION STUDIO
+export const VideoStudio: React.FC<{ userPlan?: string }> = ({ userPlan = "free" }) => {
+  const isFree = userPlan === "free";
+  const openUpgrade = () => {
+    window.dispatchEvent(
+      new CustomEvent("ultimate:plan-limit", {
+        detail: {
+          code: "PLAN_LIMIT",
+          feature: "Translate Video & Subtitles",
+          requiredPlan: "pro",
+          error: "Video Intelligence, transcription, and subtitle translation require ULTIMATE Pro.",
+        },
+      })
+    );
+  };
   const [tab, setTab] = useState<"storyboard" | "analyze">("storyboard");
   const [prompt, setPrompt] = useState("");
+  const [targetLang, setTargetLang] = useState("English");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [storyboardText, setStoryboardText] = useState("");
@@ -940,11 +955,16 @@ export const VideoStudio: React.FC = () => {
 
   const handleAnalyzeVideoFile = async (file: File | undefined) => {
     if (!file) return;
+    if (isFree) {
+      openUpgrade();
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
       const fd = new FormData();
       fd.append("video", file);
+      fd.append("targetLang", targetLang);
       fd.append("task", "Summarize scenes, transcribe spoken audio, translate if non-English, and output timestamped SRT subtitles.");
       const res = await apiFetch<{ analysis: string }>("/api/media/video/analyze", {
         method: "POST",
@@ -963,25 +983,26 @@ export const VideoStudio: React.FC = () => {
       <div className="mx-auto max-w-5xl space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h1 className="font-display text-2xl font-bold tracking-tight">Video Script & Analysis Studio</h1>
+            <h1 className="font-display text-2xl font-bold tracking-tight">Video Script &amp; Translate Studio</h1>
             <p className="text-sm text-neutral-500 dark:text-neutral-400">
-              Shot-by-shot storyboarding, voiceover scripting, and multimodal video scene analysis & subtitle generation.
+              Shot-by-shot storyboarding, voiceover scripting, multimodal scene analysis, and translated SRT subtitles.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-1 rounded-lg bg-neutral-100 dark:bg-[#08090d] p-1 border border-neutral-200 dark:border-white/[0.08]">
             {[
-              { id: "storyboard", label: "Script & Storyboard" },
-              { id: "analyze", label: "Video Intelligence" },
+              { id: "storyboard", label: "Script & Storyboard", pro: false },
+              { id: "analyze", label: "Translate Video & SRT", pro: true },
             ].map((t) => (
               <button
                 key={t.id}
                 type="button"
                 onClick={() => setTab(t.id as typeof tab)}
-                className={`px-3 py-1.5 text-xs font-medium rounded-md whitespace-nowrap ${
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md whitespace-nowrap ${
                   tab === t.id ? "bg-amber-600 text-white" : "text-neutral-600 dark:text-neutral-400"
                 }`}
               >
-                {t.label}
+                {t.pro && isFree && <Lock className="h-3 w-3 shrink-0" />}
+                <span>{t.label}</span>
               </button>
             ))}
           </div>
@@ -1009,15 +1030,47 @@ export const VideoStudio: React.FC = () => {
 
         {tab === "analyze" && (
           <div className="rounded-2xl border border-neutral-200 dark:border-white/[0.08] bg-white dark:bg-[#12141c] p-6 space-y-4">
-            <label className="block text-sm font-medium">Upload Video for Scene Analysis, Transcription & Subtitles (up to 25 MB)</label>
-            <input
-              type="file"
-              accept="video/*"
-              onChange={(e) => handleAnalyzeVideoFile(e.target.files?.[0])}
-              className="block text-xs text-neutral-500 dark:text-neutral-400 file:mr-3 file:rounded-lg file:border-0 file:bg-amber-600 hover:file:bg-red-700 file:text-white file:px-4 file:py-2 file:font-medium"
-            />
-            {loading && <p className="text-sm text-neutral-600 dark:text-neutral-300">Analyzing video frames and audio...</p>}
-            {videoAnalysis && <MarkdownRenderer content={videoAnalysis} />}
+            {isFree ? (
+              <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-6 space-y-3 text-center">
+                <Lock className="h-6 w-6 mx-auto text-amber-600 dark:text-amber-400" />
+                <h2 className="font-display text-base font-bold">Video Translation &amp; Subtitle Intelligence is on Pro</h2>
+                <p className="text-xs text-neutral-600 dark:text-neutral-300 max-w-md mx-auto">
+                  Upload videos up to 25 MB to summarize scenes, transcribe spoken audio, and export translated timestamped SRT subtitles in 14+ global and Nigerian languages.
+                </p>
+                <button
+                  type="button"
+                  onClick={openUpgrade}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-neutral-950 px-5 py-2 text-xs font-semibold"
+                >
+                  Upgrade to Unlock
+                </button>
+              </div>
+            ) : (
+              <>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <label className="block text-sm font-medium">
+                    Upload Video for Transcription, Translation &amp; SRT Subtitles (up to 25 MB)
+                  </label>
+                  <select
+                    value={targetLang}
+                    onChange={(e) => setTargetLang(e.target.value)}
+                    className="rounded-lg border border-neutral-200 dark:border-white/[0.1] bg-neutral-50 dark:bg-[#0d0e14] px-3 py-1.5 text-xs"
+                  >
+                    {["English", "Yoruba", "Igbo", "Hausa", "Nigerian Pidgin", "French", "Spanish", "Arabic", "Mandarin Chinese", "German", "Portuguese", "Swahili", "Japanese", "Hindi"].map((l) => (
+                      <option key={l} value={l}>Subtitles: {l}</option>
+                    ))}
+                  </select>
+                </div>
+                <input
+                  type="file"
+                  accept="video/*"
+                  onChange={(e) => handleAnalyzeVideoFile(e.target.files?.[0])}
+                  className="block text-xs text-neutral-500 dark:text-neutral-400 file:mr-3 file:rounded-lg file:border-0 file:bg-amber-600 hover:file:bg-amber-500 file:text-white file:px-4 file:py-2 file:font-medium"
+                />
+                {loading && <p className="text-sm text-neutral-600 dark:text-neutral-300">Analyzing video frames, audio, and translating subtitles...</p>}
+                {videoAnalysis && <MarkdownRenderer content={videoAnalysis} />}
+              </>
+            )}
           </div>
         )}
       </div>

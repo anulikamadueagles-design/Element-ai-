@@ -5,7 +5,11 @@ import multer from "multer";
 import * as XLSX from "xlsx";
 import mammoth from "mammoth";
 
-export const UPLOADS_ROOT = path.resolve(process.cwd(), "uploads");
+const STORAGE_ROOT = process.env.RAILWAY_VOLUME_MOUNT_PATH
+  ? path.resolve(process.env.RAILWAY_VOLUME_MOUNT_PATH)
+  : process.cwd();
+
+export const UPLOADS_ROOT = path.join(STORAGE_ROOT, "uploads");
 export const USER_FILES_DIR = path.join(UPLOADS_ROOT, "user_files");
 export const GENERATED_MEDIA_DIR = path.join(UPLOADS_ROOT, "generated");
 

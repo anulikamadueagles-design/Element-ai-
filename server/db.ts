@@ -3,7 +3,11 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 
-const DATA_DIR = path.resolve(process.cwd(), "data");
+const STORAGE_ROOT = process.env.RAILWAY_VOLUME_MOUNT_PATH
+  ? path.resolve(process.env.RAILWAY_VOLUME_MOUNT_PATH)
+  : process.cwd();
+
+const DATA_DIR = path.join(STORAGE_ROOT, "data");
 if (!fs.existsSync(DATA_DIR)) {
   fs.mkdirSync(DATA_DIR, { recursive: true });
 }
@@ -412,11 +416,35 @@ export function initDatabase() {
 
   const tsSeed = nowIso();
   const seedPrice = db.prepare(
-    "INSERT OR IGNORE INTO plan_prices (plan_id, monthly_usd_cents, annual_usd_cents, updated_at) VALUES (?, ?, ?, ?)"
+    `INSERT INTO plan_prices (plan_id, monthly_usd_cents, annual_usd_cents, selar_monthly_url, selar_annual_url, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?)
+     ON CONFLICT(plan_id) DO UPDATE SET
+       selar_monthly_url = CASE WHEN plan_prices.selar_monthly_url IS NULL OR plan_prices.selar_monthly_url = '' THEN excluded.selar_monthly_url ELSE plan_prices.selar_monthly_url END,
+       selar_annual_url = CASE WHEN plan_prices.selar_annual_url IS NULL OR plan_prices.selar_annual_url = '' THEN excluded.selar_annual_url ELSE plan_prices.selar_annual_url END`
   );
-  seedPrice.run("free", 0, 0, tsSeed);
-  seedPrice.run("pro", 2000, 19200, tsSeed);
-  seedPrice.run("business", 4500, 43200, tsSeed);
+  seedPrice.run("free", 0, 0, "", "", tsSeed);
+  seedPrice.run("pro", 2000, 19200, "https://selar.com/nmuck4a931", "https://selar.com/1wll45y478", tsSeed);
+  seedPrice.run("business", 4500, 43200, "https://selar.com/e83ati6579", "https://selar.com/o61udkc771", tsSeed);
+
+  db.prepare("UPDATE plan_prices SET selar_monthly_url = 'https://selar.com/nmuck4a931' WHERE plan_id = 'pro' AND (selar_monthly_url IS NULL OR selar_monthly_url = '')").run();
+  db.prepare("UPDATE plan_prices SET selar_annual_url = 'https://selar.com/1wll45y478' WHERE plan_id = 'pro' AND (selar_annual_url IS NULL OR selar_annual_url = '')").run();
+  db.prepare("UPDATE plan_prices SET selar_monthly_url = 'https://selar.com/e83ati6579' WHERE plan_id = 'business' AND (selar_monthly_url IS NULL OR selar_monthly_url = '')").run();
+  db.prepare("UPDATE plan_prices SET selar_annual_url = 'https://selar.com/o61udkc771' WHERE plan_id = 'business' AND (selar_annual_url IS NULL OR selar_annual_url = '')").run();
+
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS power_suite_runs (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      tool_id TEXT NOT NULL,
+      title TEXT NOT NULL,
+      inputs_json TEXT NOT NULL DEFAULT '{}',
+      output_markdown TEXT NOT NULL DEFAULT '',
+      output_meta_json TEXT NOT NULL DEFAULT '{}',
+      created_at TEXT NOT NULL,
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+    CREATE INDEX IF NOT EXISTS idx_power_suite_user ON power_suite_runs(user_id, created_at DESC);
+  `);
 
   seedBuiltinAgents();
   seedBuiltinPrompts();

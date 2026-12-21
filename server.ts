@@ -17,6 +17,7 @@ import { ecosystemRouter } from "./server/routes/ecosystemRoutes.ts";
 import { bookAndStudyRouter } from "./server/routes/bookAndStudyRoutes.ts";
 import { workspaceExtrasRouter } from "./server/routes/workspaceExtrasRoutes.ts";
 import { billingRouter, handlePaystackWebhook, handleSelarWebhook, handleStripeWebhook } from "./server/routes/billingRoutes.ts";
+import { powerSuiteRouter } from "./server/routes/powerSuiteRoutes.ts";
 
 initDatabase();
 
@@ -83,6 +84,7 @@ app.use("/api", ecosystemRouter);
 app.use("/api", bookAndStudyRouter);
 app.use("/api", workspaceExtrasRouter);
 app.use("/api", billingRouter);
+app.use("/api", powerSuiteRouter);
 
 // Unmatched API routes return JSON 404 instead of SPA index.html
 app.use("/api", (_req, res) => {
