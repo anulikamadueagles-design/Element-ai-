@@ -9,6 +9,26 @@ const HORDE_CLIENT_AGENT = "UltimateAI:1.0:support@ultimateai.local";
 
 // Fast, SFW community models that run within AI Horde's anonymous worker budget
 const SAFE_HORDE_MODELS = [
+  "Realistic Vision V6.0 B1",
+  "EpicRealism",
+  "Juggernaut XL",
+  "Absolute Reality",
+  "Counterfeit V3.0",
+  "Photon",
+  "SDXL Turbo",
+  "Pony Diffusion V6",
+  "Protogen v2.2",
+  "Anything V5",
+  "revAnimated",
+  "CyberRealistic",
+  "AlbedosBase",
+  "Copax Timeless",
+  "DVArch",
+  "Lyriel",
+  "MeinaMix",
+  "Portrait Plus",
+  "RPG v5",
+  "Stable Diffusion 2.1",
   "Deliberate 3.0",
   "ICBINP - I Can't Believe It's Not Photography",
   "Dreamshaper",
@@ -127,7 +147,7 @@ export async function generateRasterImageArtifact(args: {
       params: {
         width,
         height,
-        steps: 20,
+        steps: 16,
         cfg_scale: 7,
         sampler_name: "k_euler_a",
         n: 1,
@@ -155,7 +175,7 @@ export async function generateRasterImageArtifact(args: {
   let initialWait: number | null = null;
 
   while (Date.now() < deadline) {
-    await new Promise((r) => setTimeout(r, 2000));
+    await new Promise((r) => setTimeout(r, 1000));
 
     const checkRes = await fetch(`${HORDE_BASE}/generate/check/${encodeURIComponent(jobId)}`, {
       headers: { "Client-Agent": HORDE_CLIENT_AGENT },
