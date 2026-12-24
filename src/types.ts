@@ -483,7 +483,7 @@ export interface SlideDeckItem {
 export interface PowerSuiteTool {
   id: string;
   name: string;
-  category: "Business" | "Career" | "Content" | "Technical" | "Research" | "Productivity";
+  category: "Business" | "Career" | "Content" | "Technical" | "Research" | "Productivity" | "Creative" | "Strategy" | "Education";
   tagline: string;
   primaryLabel: string;
   primaryPlaceholder: string;
@@ -491,6 +491,10 @@ export interface PowerSuiteTool {
   secondaryPlaceholder?: string;
   optionLabel?: string;
   options?: string[];
+  samplePrompt?: {
+    primary: string;
+    secondary?: string;
+  };
 }
 
 export interface PowerSuiteRun {
@@ -510,6 +514,30 @@ export interface PowerSuiteRun {
     svgFilename?: string;
   };
   created_at: string;
+}
+
+export interface SentEmailRecord {
+  id: string;
+  user_id: string;
+  recipient: string;
+  sender: string;
+  subject: string;
+  body_text: string;
+  body_html: string;
+  status: "sent" | "failed" | "draft";
+  provider: string;
+  preview_url?: string;
+  metadata_json?: string;
+  created_at: string;
+}
+
+export interface ConnectedService {
+  id: string;
+  user_id: string;
+  service_id: string;
+  status: "connected" | "disconnected" | "error";
+  config_json?: string;
+  updated_at: string;
 }
 
 export type WorkspaceId =
@@ -532,5 +560,6 @@ export type WorkspaceId =
   | "prompts"
   | "memory"
   | "suite"
+  | "email"
   | "settings"
   | "admin";

@@ -570,8 +570,8 @@ ecosystemRouter.get("/edu", requireAuth, (req: AuthedRequest, res) => {
 
 ecosystemRouter.post("/edu/generate", requireAuth, async (req: AuthedRequest, res) => {
   try {
-    const roleMode = req.body?.roleMode === "teacher" ? "teacher" : "student";
-    const kind = String(req.body?.kind || "lesson"); // lesson | quiz | flashcards | study_plan | homework | assignment | assessment
+    const roleMode = req.body?.roleMode === "teacher" ? "teacher" : req.body?.roleMode === "parent" ? "parent" : "student";
+    const kind = String(req.body?.kind || "lesson"); // lesson | quiz | flashcards | study_plan | homework | assignment | assessment | parent_conference | report_card | homework_help | study_routine | bedtime_story
     const subject = String(req.body?.subject || "General");
     const level = String(req.body?.level || "Intermediate");
     const prompt = String(req.body?.prompt || "").trim();
@@ -580,7 +580,8 @@ ecosystemRouter.post("/edu/generate", requireAuth, async (req: AuthedRequest, re
     const response = await generateContentWithFallback({
       contents: `Role Mode: ${roleMode}\nMaterial Type: ${kind}\nSubject: ${subject}\nLevel: ${level}\nRequest: ${prompt}`,
       config: {
-        systemInstruction: "You are an adaptive Master Educator. Tailor explanations to the exact student level, include worked examples, practice questions with answer keys, or structured teaching rubrics.",
+        systemInstruction:
+          "You are an adaptive Master Educator and School Specialist supporting teachers, students, and parents. Tailor explanations to the exact audience: for teachers produce standards-aligned rubrics and structured plans; for students provide intuitive step-by-step guidance and active recall; for parents provide compassionate, practical, jargon-free explanations, conference scripts, and supportive home learning plans.",
       },
     });
     const content = response.text || "";

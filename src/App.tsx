@@ -9,6 +9,8 @@ import { MarkdownRenderer } from "./components/MarkdownRenderer";
 import { BookStudio } from "./components/BookStudio";
 import { PromptLibraryStudio } from "./components/PromptLibraryStudio";
 import { PowerSuiteStudio } from "./components/PowerSuiteStudio";
+import { EmailStudio } from "./components/EmailStudio";
+import { HolographicAIFace } from "./components/HolographicAIFace";
 import { SolarEmblem } from "./components/SolarEmblem";
 import { OfflineIndicator, PWAInstallButton } from "./components/PWAControls";
 import { UpgradeModal } from "./components/UpgradeModal";
@@ -55,6 +57,7 @@ import {
   Languages,
   Library,
   LogOut,
+  Mail,
   Menu,
   MessageCircleDashed,
   MessageSquare,
@@ -451,6 +454,7 @@ export default function App() {
 
   const sidebarTiles: Array<{ id: WorkspaceId; label: string; icon: React.ReactNode }> = [
     { id: "projects", label: "Workspaces", icon: <FolderKanban className="h-3.5 w-3.5 shrink-0" /> },
+    { id: "email", label: "Email Studio", icon: <Mail className="h-3.5 w-3.5 shrink-0" /> },
     { id: "documents", label: "My Files", icon: <FileText className="h-3.5 w-3.5 shrink-0" /> },
     { id: "coding", label: "Code Studio", icon: <Code2 className="h-3.5 w-3.5 shrink-0" /> },
     { id: "productivity", label: "Tasks", icon: <Calendar className="h-3.5 w-3.5 shrink-0" /> },
@@ -469,7 +473,7 @@ export default function App() {
   ];
 
   const featuredCards: Array<{ id: WorkspaceId; label: string; badge: string; icon: React.ReactNode }> = [
-    { id: "suite", label: "AI Power Suite", badge: "40 TOOLS", icon: <Wand2 className="h-4 w-4 shrink-0" /> },
+    { id: "suite", label: "AI Power Suite", badge: "105 TOOLS", icon: <Wand2 className="h-4 w-4 shrink-0" /> },
     { id: "images", label: "Creative Studio", badge: "IMAGE AI", icon: <ImageIcon className="h-4 w-4 shrink-0" /> },
     { id: "books", label: "Book Studio", badge: "NOVEL & PDF", icon: <BookOpen className="h-4 w-4 shrink-0" /> },
   ];
@@ -1060,6 +1064,7 @@ export default function App() {
               }}
             />
           )}
+          {workspace === "email" && <EmailStudio user={user} onOpenUpgrade={() => setUpgradeOpen(true)} />}
           {workspace === "admin" && user.role === "admin" && <AdminDashboardView />}
         </main>
       </div>

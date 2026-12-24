@@ -308,10 +308,10 @@ test("Studio entitlements gate Code Studio, Book Studio, Data Lab, Translate, an
   }
 });
 
-test("AI Power Suite registers 40 unique tools, escapes HTML exports, and isolates saved runs per user", () => {
-  assert.equal(POWER_SUITE_TOOLS.length, 40, `Expected 40 Power Suite tools, got ${POWER_SUITE_TOOLS.length}`);
+test("AI Power Suite registers 105 unique tools, escapes HTML exports, and isolates saved runs per user", () => {
+  assert.equal(POWER_SUITE_TOOLS.length, 105, `Expected 105 Power Suite tools, got ${POWER_SUITE_TOOLS.length}`);
   const uniqueIds = new Set(POWER_SUITE_TOOLS.map((t) => t.id));
-  assert.equal(uniqueIds.size, 40, "Every Power Suite tool ID must be unique");
+  assert.equal(uniqueIds.size, 105, "Every Power Suite tool ID must be unique");
 
   for (const t of POWER_SUITE_TOOLS) {
     assert.ok(t.id && t.id.length > 1, `Tool ID ${t.id} must be valid`);
@@ -319,7 +319,7 @@ test("AI Power Suite registers 40 unique tools, escapes HTML exports, and isolat
     assert.ok(t.tagline && t.tagline.length > 5, `Tool tagline for ${t.id} must be valid`);
     assert.ok(t.primaryLabel && t.primaryLabel.length > 2, `Tool primaryLabel for ${t.id} must be valid`);
     assert.ok(
-      ["Business", "Career", "Content", "Technical", "Research", "Productivity"].includes(t.category),
+      ["Business", "Career", "Content", "Technical", "Research", "Productivity", "Creative", "Strategy", "Education"].includes(t.category),
       `Tool category ${t.category} must be in allowed categories`
     );
   }

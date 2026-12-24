@@ -23,6 +23,7 @@ import {
   ProtectedImage,
   formatBytes,
 } from "./ChatArtifacts";
+import { HolographicAIFace } from "./HolographicAIFace";
 import {
   ArrowRight,
   ArrowUp,
@@ -102,6 +103,7 @@ export const ChatWorkspace: React.FC<ChatWorkspaceProps> = ({
   const [tier, setTier] = useState<IntelligenceTierId>("core");
   const [showStyleControls, setShowStyleControls] = useState(false);
   const [exportSaveDocs, setExportSaveDocs] = useState(false);
+  const [showHologramAvatar, setShowHologramAvatar] = useState(false);
   const [memoryToast, setMemoryToast] = useState<string | null>(null);
 
   // Attachments

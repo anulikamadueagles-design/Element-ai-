@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { apiFetch, getAuthToken, streamStudioImage, streamStudioImageEdit } from "../lib/api";
 import { VOICE_PERSONAS, type ChatArtifact, type FileRecord, type ImagePreviewState, type MediaJob, type ResearchReport } from "../types";
 import { MarkdownRenderer } from "./MarkdownRenderer";
+import { HolographicAIFace } from "./HolographicAIFace";
 import {
   ArtifactList,
   ImageLightboxModal,
@@ -1094,6 +1095,7 @@ export const VoiceStudio: React.FC = () => {
   const [ttsInput, setTtsInput] = useState("");
   const [ttsSpeed, setTtsSpeed] = useState(1.0);
   const [ttsAudioUrl, setTtsAudioUrl] = useState<string | null>(null);
+  const [isAiSpeaking, setIsAiSpeaking] = useState(false);
 
   const wsRef = useRef<WebSocket | null>(null);
   const inputCtxRef = useRef<AudioContext | null>(null);
@@ -1110,6 +1112,7 @@ export const VoiceStudio: React.FC = () => {
     inputCtxRef.current?.close();
     outputCtxRef.current?.close();
     setConnected(false);
+    setIsAiSpeaking(false);
     setStatus("Disconnected");
   };
 
@@ -1133,6 +1136,12 @@ export const VoiceStudio: React.FC = () => {
     const startAt = Math.max(ctx.currentTime, nextPlayTimeRef.current);
     source.start(startAt);
     nextPlayTimeRef.current = startAt + buffer.duration;
+    setIsAiSpeaking(true);
+    source.onended = () => {
+      if (!outputCtxRef.current || outputCtxRef.current.currentTime >= nextPlayTimeRef.current - 0.05) {
+        setIsAiSpeaking(false);
+      }
+    };
   };
 
   const startLiveSession = async () => {

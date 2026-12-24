@@ -1,67 +1,256 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { apiFetch } from "../lib/api";
 import type { PowerSuiteRun, PowerSuiteTool } from "../types";
 import { MarkdownRenderer } from "./MarkdownRenderer";
 import {
   Activity,
+  AlertTriangle,
   Award,
+  Backpack,
+  Banknote,
   BarChart3,
+  Binary,
+  BookMarked,
   BookOpen,
   Boxes,
+  Braces,
+  Brain,
   Briefcase,
   Building2,
+  Calculator,
   Check,
+  CheckSquare,
   ChevronLeft,
   ChevronRight,
+  Clapperboard,
   ClipboardList,
   Clock,
   Code,
   Coins,
   Compass,
   Copy,
+  Cpu,
   Crosshair,
   Database,
+  Dices,
+  DollarSign,
   Download,
+  Dumbbell,
+  Eye,
+  Feather,
   FileCode,
-  FileSpreadsheet,
   FileText,
   FileUser,
   Filter,
+  Flag,
+  Flame,
+  FlaskConical,
+  Gamepad2,
+  Gauge,
+  Gem,
+  Gift,
   GitBranch,
   GitCompare,
+  GitPullRequest,
   GraduationCap,
   Handshake,
   Headphones,
+  Heart,
+  HeartHandshake,
+  HelpCircle,
   History,
+  Hourglass,
   Languages,
+  LifeBuoy,
+  Lightbulb,
   ListChecks,
   Loader2,
+  Magnet,
   Mail,
   Megaphone,
   MessagesSquare,
   Mic,
+  Moon,
+  Network,
   Newspaper,
+  Orbit,
   Palette,
+  Pause,
+  PenTool,
   Play,
   Presentation,
+  Radio,
   Rocket,
   Scale,
+  School,
+  ScrollText,
   Search,
   SearchCheck,
   Send,
   Share2,
+  Shield,
   ShieldAlert,
   ShieldCheck,
   Sigma,
+  Smile,
   Sparkles,
+  Split,
+  SunMedium,
+  Swords,
+  TableProperties,
+  Tag,
+  Terminal,
   Trash2,
+  Users,
   Utensils,
+  Volume2,
+  VolumeX,
   Wand2,
   X,
+  Zap,
 } from "lucide-react";
 
+// Web Audio Ambient Synthesizer for live soundscape listening
+class AmbientSoundEngine {
+  private ctx: AudioContext | null = null;
+  private masterGain: GainNode | null = null;
+  private activeNodes: Array<{ stop?: () => void; disconnect: () => void }> = [];
+  public isRunning = false;
+
+  private getAudioContext(): AudioContext {
+    if (!this.ctx) {
+      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      this.ctx = new AudioCtx();
+    }
+    if (this.ctx.state === "suspended") {
+      this.ctx.resume();
+    }
+    return this.ctx;
+  }
+
+  public start(mode: string, volume = 0.25) {
+    this.stop();
+    try {
+      const ctx = this.getAudioContext();
+      this.masterGain = ctx.createGain();
+      this.masterGain.gain.setValueAtTime(Math.max(0.01, Math.min(1, volume)), ctx.currentTime);
+      this.masterGain.connect(ctx.destination);
+
+      if (mode.includes("Binaural") || mode.includes("Theta")) {
+        // True Binaural Theta (200 Hz Left, 206 Hz Right)
+        const oscL = ctx.createOscillator();
+        const oscR = ctx.createOscillator();
+        const pannerL = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
+        const pannerR = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
+
+        oscL.type = "sine";
+        oscL.frequency.setValueAtTime(200, ctx.currentTime);
+        oscR.type = "sine";
+        oscR.frequency.setValueAtTime(206, ctx.currentTime);
+
+        if (pannerL && pannerR) {
+          pannerL.pan.setValueAtTime(-1, ctx.currentTime);
+          pannerR.pan.setValueAtTime(1, ctx.currentTime);
+          oscL.connect(pannerL);
+          pannerL.connect(this.masterGain);
+          oscR.connect(pannerR);
+          pannerR.connect(this.masterGain);
+        } else {
+          oscL.connect(this.masterGain);
+          oscR.connect(this.masterGain);
+        }
+
+        oscL.start();
+        oscR.start();
+        this.activeNodes.push(oscL, oscR);
+      } else if (mode.includes("Cyberpunk") || mode.includes("Rain")) {
+        // Rain Noise Generator via Buffer + Warm Drone
+        const bufferSize = ctx.sampleRate * 2;
+        const noiseBuffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+        const output = noiseBuffer.getChannelData(0);
+        let lastOut = 0.0;
+        for (let i = 0; i < bufferSize; i++) {
+          const white = Math.random() * 2 - 1;
+          output[i] = (lastOut + 0.02 * white) / 1.02; // Brown noise approximation
+          lastOut = output[i];
+          output[i] *= 3.5;
+        }
+
+        const whiteNoise = ctx.createBufferSource();
+        whiteNoise.buffer = noiseBuffer;
+        whiteNoise.loop = true;
+
+        const filter = ctx.createBiquadFilter();
+        filter.type = "lowpass";
+        filter.frequency.setValueAtTime(800, ctx.currentTime);
+
+        const osc = ctx.createOscillator();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(144, ctx.currentTime); // 144 Hz base chord
+        const oscGain = ctx.createGain();
+        oscGain.gain.setValueAtTime(0.18, ctx.currentTime);
+
+        whiteNoise.connect(filter);
+        filter.connect(this.masterGain);
+        osc.connect(oscGain);
+        oscGain.connect(this.masterGain);
+
+        whiteNoise.start();
+        osc.start();
+        this.activeNodes.push(whiteNoise, osc);
+      } else {
+        // Orbital Station Deep Drone / Zen Monastery (432 Hz + 108 Hz Sub)
+        const osc1 = ctx.createOscillator();
+        const osc2 = ctx.createOscillator();
+        const filter = ctx.createBiquadFilter();
+
+        osc1.type = "sine";
+        osc1.frequency.setValueAtTime(108, ctx.currentTime);
+        osc2.type = "triangle";
+        osc2.frequency.setValueAtTime(216, ctx.currentTime);
+
+        filter.type = "lowpass";
+        filter.frequency.setValueAtTime(500, ctx.currentTime);
+
+        osc1.connect(filter);
+        osc2.connect(filter);
+        filter.connect(this.masterGain);
+
+        osc1.start();
+        osc2.start();
+        this.activeNodes.push(osc1, osc2);
+      }
+
+      this.isRunning = true;
+    } catch {
+      this.isRunning = false;
+    }
+  }
+
+  public setVolume(vol: number) {
+    if (this.ctx && this.masterGain) {
+      this.masterGain.gain.setValueAtTime(Math.max(0.01, Math.min(1, vol)), this.ctx.currentTime);
+    }
+  }
+
+  public stop() {
+    for (const node of this.activeNodes) {
+      try {
+        if (node.stop) node.stop();
+        node.disconnect();
+      } catch {
+        // ignore node teardown
+      }
+    }
+    this.activeNodes = [];
+    this.isRunning = false;
+  }
+}
+
+const soundEngine = new AmbientSoundEngine();
+
 const TOOL_ICONS: Record<string, React.ReactNode> = {
-  // Original 10 Tools
+  // Original 10
   slides: <Presentation className="h-4 w-4 shrink-0" />,
   legal: <Scale className="h-4 w-4 shrink-0" />,
   resume: <FileUser className="h-4 w-4 shrink-0" />,
@@ -73,7 +262,7 @@ const TOOL_ICONS: Record<string, React.ReactNode> = {
   math: <Sigma className="h-4 w-4 shrink-0" />,
   seo: <SearchCheck className="h-4 w-4 shrink-0" />,
 
-  // 30 New Tools
+  // Tools 11-40
   competitor: <Crosshair className="h-4 w-4 shrink-0" />,
   email_campaign: <Mail className="h-4 w-4 shrink-0" />,
   policy: <ShieldCheck className="h-4 w-4 shrink-0" />,
@@ -104,9 +293,88 @@ const TOOL_ICONS: Record<string, React.ReactNode> = {
   travel_planner: <Compass className="h-4 w-4 shrink-0" />,
   language_tutor: <Languages className="h-4 w-4 shrink-0" />,
   decision_matrix: <GitCompare className="h-4 w-4 shrink-0" />,
+
+  // Out-of-the-Box 50 New Tools (41-90)
+  dream_decoder: <Moon className="h-4 w-4 shrink-0" />,
+  sci_fi_world: <Orbit className="h-4 w-4 shrink-0" />,
+  soundscape: <Volume2 className="h-4 w-4 shrink-0" />,
+  time_traveler: <Hourglass className="h-4 w-4 shrink-0" />,
+  socratic_adversary: <Swords className="h-4 w-4 shrink-0" />,
+  cinematic_storyboard: <Clapperboard className="h-4 w-4 shrink-0" />,
+  mythology_forge: <Flame className="h-4 w-4 shrink-0" />,
+  comedy_roast: <Smile className="h-4 w-4 shrink-0" />,
+  poetic_alchemist: <Feather className="h-4 w-4 shrink-0" />,
+  dystopia_utopia: <Eye className="h-4 w-4 shrink-0" />,
+  cognitive_bias: <Brain className="h-4 w-4 shrink-0" />,
+  feynman_technique: <Lightbulb className="h-4 w-4 shrink-0" />,
+  mental_models: <Binary className="h-4 w-4 shrink-0" />,
+  speed_reading_digest: <Zap className="h-4 w-4 shrink-0" />,
+  memory_palace: <Sparkles className="h-4 w-4 shrink-0" />,
+  emotional_reframer: <HeartHandshake className="h-4 w-4 shrink-0" />,
+  polymath_curator: <Sparkles className="h-4 w-4 shrink-0" />,
+  deep_work_planner: <Shield className="h-4 w-4 shrink-0" />,
+  argument_mapper: <Split className="h-4 w-4 shrink-0" />,
+  sleep_chronotype: <SunMedium className="h-4 w-4 shrink-0" />,
+  boardroom_sim: <Users className="h-4 w-4 shrink-0" />,
+  first_100_days: <Flag className="h-4 w-4 shrink-0" />,
+  pricing_psychology: <Tag className="h-4 w-4 shrink-0" />,
+  crisis_pr: <AlertTriangle className="h-4 w-4 shrink-0" />,
+  fundraising_memo: <Banknote className="h-4 w-4 shrink-0" />,
+  executive_ghostwriter: <PenTool className="h-4 w-4 shrink-0" />,
+  job_offer_matrix: <Calculator className="h-4 w-4 shrink-0" />,
+  influence_audit: <Magnet className="h-4 w-4 shrink-0" />,
+  zero_to_one: <Compass className="h-4 w-4 shrink-0" />,
+  talent_hunter: <FileUser className="h-4 w-4 shrink-0" />,
+  agent_architect: <Cpu className="h-4 w-4 shrink-0" />,
+  microservices_split: <Network className="h-4 w-4 shrink-0" />,
+  database_schema_3d: <TableProperties className="h-4 w-4 shrink-0" />,
+  perf_optimizer: <Gauge className="h-4 w-4 shrink-0" />,
+  smart_contract: <Gem className="h-4 w-4 shrink-0" />,
+  cli_builder: <Terminal className="h-4 w-4 shrink-0" />,
+  graphql_architect: <Share2 className="h-4 w-4 shrink-0" />,
+  webrtc_live: <Radio className="h-4 w-4 shrink-0" />,
+  git_troubleshooter: <GitPullRequest className="h-4 w-4 shrink-0" />,
+  api_payload_generator: <Braces className="h-4 w-4 shrink-0" />,
+  game_designer: <Gamepad2 className="h-4 w-4 shrink-0" />,
+  socratic_dating: <Heart className="h-4 w-4 shrink-0" />,
+  personal_manifesto: <ScrollText className="h-4 w-4 shrink-0" />,
+  budget_cashflow: <DollarSign className="h-4 w-4 shrink-0" />,
+  fitness_hypertrophy: <Dumbbell className="h-4 w-4 shrink-0" />,
+  book_club_guide: <BookMarked className="h-4 w-4 shrink-0" />,
+  interior_spatial: <Palette className="h-4 w-4 shrink-0" />,
+  gift_concierge: <Gift className="h-4 w-4 shrink-0" />,
+  crisis_prep: <LifeBuoy className="h-4 w-4 shrink-0" />,
+  eulogy_tribute: <Feather className="h-4 w-4 shrink-0" />,
+
+  // Education & Schooling (Teachers, Students & Parents) (91-105)
+  lesson_plan: <School className="h-4 w-4 shrink-0" />,
+  rubric_builder: <CheckSquare className="h-4 w-4 shrink-0" />,
+  iep_accommodations: <HeartHandshake className="h-4 w-4 shrink-0" />,
+  substitute_plan: <ClipboardList className="h-4 w-4 shrink-0" />,
+  class_behavior: <Users className="h-4 w-4 shrink-0" />,
+  essay_thesis: <PenTool className="h-4 w-4 shrink-0" />,
+  study_flashcards: <Zap className="h-4 w-4 shrink-0" />,
+  college_essay: <GraduationCap className="h-4 w-4 shrink-0" />,
+  science_fair: <FlaskConical className="h-4 w-4 shrink-0" />,
+  lab_report: <FileText className="h-4 w-4 shrink-0" />,
+  parent_conference: <HelpCircle className="h-4 w-4 shrink-0" />,
+  report_card_explainer: <Award className="h-4 w-4 shrink-0" />,
+  bedtime_story: <Moon className="h-4 w-4 shrink-0" />,
+  homework_coach: <Backpack className="h-4 w-4 shrink-0" />,
+  college_funding: <DollarSign className="h-4 w-4 shrink-0" />,
 };
 
-const CATEGORIES = ["All", "Business", "Career", "Content", "Technical", "Research", "Productivity"] as const;
+const CATEGORIES = [
+  "All",
+  "Education",
+  "Creative",
+  "Strategy",
+  "Business",
+  "Technical",
+  "Research",
+  "Productivity",
+  "Career",
+] as const;
 type CategoryFilter = (typeof CATEGORIES)[number];
 
 function triggerTextDownload(content: string, filename: string, mimeType: string) {
@@ -146,12 +414,20 @@ export function PowerSuiteStudio() {
   const [error, setError] = useState<string | null>(null);
   const [activeRun, setActiveRun] = useState<PowerSuiteRun | null>(null);
 
+  // Slide Deck state
   const [slideIndex, setSlideIndex] = useState(0);
   const [showNotes, setShowNotes] = useState(true);
   const [slideViewMode, setSlideViewMode] = useState<"deck" | "markdown">("deck");
+
+  // History state
   const [historyScope, setHistoryScope] = useState<"tool" | "all">("all");
   const [copied, setCopied] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+
+  // Live Soundscape Audio Player state
+  const [audioPlaying, setAudioPlaying] = useState(false);
+  const [audioVolume, setAudioVolume] = useState(0.3);
+  const [audioPreset, setAudioPreset] = useState("Cyberpunk Rain & Low-Fi");
 
   useEffect(() => {
     let cancelled = false;
@@ -181,6 +457,7 @@ export function PowerSuiteStudio() {
     })();
     return () => {
       cancelled = true;
+      soundEngine.stop();
     };
   }, []);
 
@@ -221,6 +498,41 @@ export function PowerSuiteStudio() {
     }
   };
 
+  const handleSurpriseMe = () => {
+    if (tools.length === 0) return;
+    const randomIndex = Math.floor(Math.random() * tools.length);
+    const randomTool = tools[randomIndex];
+    setSelectedToolId(randomTool.id);
+    setCategory("All");
+    setSearchQuery("");
+    setError(null);
+
+    if (randomTool.samplePrompt) {
+      setPrimaryInput(randomTool.samplePrompt.primary);
+      setSecondaryInput(randomTool.samplePrompt.secondary || "");
+    }
+    if (randomTool.options && randomTool.options.length > 0) {
+      setOptionValue(randomTool.options[0]);
+    }
+  };
+
+  const handleToggleSoundscape = (preset?: string) => {
+    const target = preset || audioPreset;
+    if (audioPlaying) {
+      soundEngine.stop();
+      setAudioPlaying(false);
+    } else {
+      soundEngine.start(target, audioVolume);
+      setAudioPreset(target);
+      setAudioPlaying(true);
+    }
+  };
+
+  const handleVolumeChange = (newVol: number) => {
+    setAudioVolume(newVol);
+    soundEngine.setVolume(newVol);
+  };
+
   const handleRunTool = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedTool || running) return;
@@ -245,6 +557,12 @@ export function PowerSuiteStudio() {
       setRuns((prev) => [res.run, ...prev.filter((r) => r.id !== res.run.id)].slice(0, 50));
       setSlideIndex(0);
       setSlideViewMode("deck");
+
+      // If user ran the soundscape tool, automatically trigger ambient synth preview!
+      if (selectedTool.id === "soundscape" && !audioPlaying) {
+        soundEngine.start(optionValue || "Cyberpunk Rain & Low-Fi", audioVolume);
+        setAudioPlaying(true);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to run tool. Please try again.");
     } finally {
@@ -310,19 +628,28 @@ export function PowerSuiteStudio() {
   return (
     <div className="flex-1 overflow-y-auto bg-[#faf9f6] dark:bg-[#0b0d13] text-[#2c2620] dark:text-neutral-100">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
-        {/* Header */}
+        {/* Header with Tool Count and Surprise Me CTA */}
         <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-[#e8decb] dark:border-neutral-800/80 pb-5">
           <div className="space-y-1">
             <div className="flex items-center gap-2 text-amber-600 dark:text-amber-400 text-[11px] font-mono uppercase tracking-[0.18em]">
               <Wand2 className="h-3.5 w-3.5" />
-              <span>Specialized Workspaces</span>
+              <span>105 Out-Of-The-Box Specialized Workspaces</span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight">AI Power Suite</h1>
-            <p className="text-sm text-neutral-600 dark:text-neutral-400">
-              40 dedicated AI tools across Business, Career, Content, Technical, Research, and Productivity — all saved to your personal history.
+            <p className="text-sm text-neutral-600 dark:text-neutral-400 max-w-2xl">
+              105 mind-expanding AI tools across Education (Teachers, Students &amp; Parents), Creative Labs, Strategy, Deep Tech, Science, and Human Potential.
             </p>
           </div>
-          <div className="flex items-center gap-3 shrink-0">
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={handleSurpriseMe}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-amber-500/20 via-amber-400/15 to-amber-500/10 hover:from-amber-500/30 hover:to-amber-400/25 border border-amber-500/40 text-xs font-semibold text-[#2c2620] dark:text-amber-300 transition-all shadow-sm"
+              title="Pick a random brilliant tool and prompt"
+            >
+              <Dices className="h-3.5 w-3.5 text-amber-500 animate-spin-slow" />
+              <span>Surprise Me</span>
+            </button>
             <div className="px-3 py-1.5 rounded-lg bg-white dark:bg-[#12141c] border border-[#e8decb] dark:border-neutral-800 text-xs font-mono tabular-nums">
               <span className="text-amber-600 dark:text-amber-400 font-semibold">{tools.length}</span>{" "}
               <span className="text-neutral-500 dark:text-neutral-400">tools</span>
@@ -334,7 +661,80 @@ export function PowerSuiteStudio() {
           </div>
         </header>
 
-        {/* Category Filter Tabs & Search Bar */}
+        {/* Ambient Synthesizer Interactive Bar */}
+        <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 rounded-xl bg-gradient-to-r from-amber-500/10 via-[#151823]/80 to-amber-950/20 border border-amber-500/30 text-xs">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <button
+              type="button"
+              onClick={() => handleToggleSoundscape()}
+              className={`p-1.5 rounded-lg flex items-center justify-center transition-all ${
+                audioPlaying
+                  ? "bg-amber-400 text-neutral-950 shadow-md animate-pulse"
+                  : "bg-white dark:bg-[#12141c] text-neutral-700 dark:text-neutral-300 border border-[#e8decb] dark:border-neutral-700 hover:border-amber-400"
+              }`}
+              title={audioPlaying ? "Pause Audio" : "Play Live Ambient Soundscape"}
+            >
+              {audioPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5 ml-0.5" />}
+            </button>
+            <div className="min-w-0">
+              <span className="font-semibold text-[#2c2620] dark:text-neutral-100 flex items-center gap-1.5 truncate">
+                <span>{audioPreset}</span>
+                {audioPlaying && (
+                  <span className="flex items-center gap-0.5 h-2.5">
+                    <span className="w-0.5 h-2 bg-amber-400 animate-pulse" />
+                    <span className="w-0.5 h-3 bg-amber-400 animate-pulse delay-75" />
+                    <span className="w-0.5 h-1.5 bg-amber-400 animate-pulse delay-150" />
+                  </span>
+                )}
+              </span>
+              <span className="text-[10px] text-neutral-500 dark:text-neutral-400 block truncate">
+                Web Audio Acoustic Synthesizer · Live In-Browser Binaural Atmosphere
+              </span>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3 shrink-0">
+            <div className="flex items-center gap-1.5">
+              {["Cyberpunk Rain & Low-Fi", "Binaural Theta Focus (6 Hz)", "Orbital Station Deep Drone"].map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  onClick={() => handleToggleSoundscape(preset)}
+                  className={`px-2 py-1 rounded text-[10px] font-medium transition-colors ${
+                    audioPreset === preset && audioPlaying
+                      ? "bg-amber-400 text-neutral-950 font-semibold"
+                      : "bg-white/80 dark:bg-neutral-800/80 text-neutral-600 dark:text-neutral-300 hover:text-amber-500"
+                  }`}
+                >
+                  {preset.split(" ")[0]}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex items-center gap-1.5 pl-2 border-l border-[#e8decb] dark:border-neutral-800">
+              <button
+                type="button"
+                onClick={() => handleVolumeChange(audioVolume === 0 ? 0.25 : 0)}
+                aria-label="Toggle mute"
+                className="text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-200"
+              >
+                {audioVolume === 0 ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
+              </button>
+              <input
+                type="range"
+                min="0"
+                max="1"
+                step="0.05"
+                value={audioVolume}
+                onChange={(e) => handleVolumeChange(parseFloat(e.target.value))}
+                aria-label="Soundscape volume"
+                className="w-16 h-1 accent-amber-400 cursor-pointer"
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Category Filter Tabs & Fast Search */}
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
           <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
             {CATEGORIES.map((cat) => {
@@ -356,13 +756,13 @@ export function PowerSuiteStudio() {
             })}
           </div>
 
-          <div className="relative min-w-[220px] max-w-xs shrink-0">
+          <div className="relative min-w-[240px] max-w-xs shrink-0">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-neutral-400 pointer-events-none" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search 40 tools..."
+              placeholder="Search 105 AI tools..."
               className="w-full pl-8 pr-8 py-1.5 rounded-lg text-xs bg-white dark:bg-[#12141c] border border-[#e8decb] dark:border-neutral-800 focus:border-amber-400 focus:outline-none placeholder:text-neutral-400"
             />
             {searchQuery && (
@@ -392,11 +792,11 @@ export function PowerSuiteStudio() {
               }}
               className="text-xs text-amber-600 dark:text-amber-400 font-semibold hover:underline"
             >
-              Reset filters &amp; show all 40 tools
+              Reset filters &amp; show all 105 tools
             </button>
           </div>
         ) : (
-          <section aria-label="Power Suite Tools" className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2.5">
+          <section aria-label="Power Suite Tools" className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2.5 max-h-[380px] overflow-y-auto pr-1">
             {filteredTools.map((tool) => {
               const active = selectedTool?.id === tool.id;
               return (
@@ -441,22 +841,37 @@ export function PowerSuiteStudio() {
         {/* Main Workspace Split */}
         {selectedTool && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-            {/* Left: Form + Saved History */}
+            {/* Left: Dynamic Form + Saved History */}
             <div className="lg:col-span-5 space-y-5">
               <form
                 onSubmit={handleRunTool}
                 className="bg-white dark:bg-[#12141c] border border-[#e8decb] dark:border-neutral-800 rounded-2xl p-5 space-y-4 shadow-sm"
               >
-                <div className="flex items-center gap-2.5 pb-3 border-b border-[#e8decb]/70 dark:border-neutral-800/80">
-                  <span className="p-2 rounded-lg bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/25">
-                    {TOOL_ICONS[selectedTool.id] || <Sparkles className="h-4 w-4" />}
-                  </span>
-                  <div className="min-w-0">
-                    <h2 className="text-sm font-semibold truncate">{selectedTool.name}</h2>
-                    <p className="text-xs text-neutral-500 dark:text-neutral-400 truncate">
-                      {selectedTool.tagline}
-                    </p>
+                <div className="flex items-center justify-between gap-2.5 pb-3 border-b border-[#e8decb]/70 dark:border-neutral-800/80">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span className="p-2 rounded-lg bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/25">
+                      {TOOL_ICONS[selectedTool.id] || <Sparkles className="h-4 w-4" />}
+                    </span>
+                    <div className="min-w-0">
+                      <h2 className="text-sm font-semibold truncate">{selectedTool.name}</h2>
+                      <p className="text-xs text-neutral-500 dark:text-neutral-400 truncate">
+                        {selectedTool.tagline}
+                      </p>
+                    </div>
                   </div>
+
+                  {selectedTool.samplePrompt && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPrimaryInput(selectedTool.samplePrompt!.primary);
+                        setSecondaryInput(selectedTool.samplePrompt!.secondary || "");
+                      }}
+                      className="px-2 py-1 rounded-md text-[11px] font-medium text-amber-600 dark:text-amber-400 hover:bg-amber-500/10 border border-amber-500/20 shrink-0"
+                    >
+                      Use Sample
+                    </button>
+                  )}
                 </div>
 
                 {selectedTool.options && selectedTool.options.length > 0 && (
@@ -635,7 +1050,7 @@ export function PowerSuiteStudio() {
             </div>
 
             {/* Right: Output Studio */}
-            <div className="lg:col-span-7 bg-white dark:bg-[#12141c] border border-[#e8decb] dark:border-neutral-800 rounded-2xl overflow-hidden shadow-sm min-h-[460px] flex flex-col">
+            <div className="lg:col-span-7 bg-white dark:bg-[#12141c] border border-[#e8decb] dark:border-neutral-800 rounded-2xl overflow-hidden shadow-sm min-h-[480px] flex flex-col">
               {/* Output Header Bar */}
               <div className="px-5 py-3.5 border-b border-[#e8decb] dark:border-neutral-800/90 flex flex-wrap items-center justify-between gap-3 bg-[#f5f2eb]/70 dark:bg-[#0d0e14]/70">
                 <div className="min-w-0">
@@ -741,17 +1156,17 @@ export function PowerSuiteStudio() {
               {/* Output Body */}
               <div className="flex-1 p-5 overflow-y-auto">
                 {running ? (
-                  <div className="h-full min-h-[320px] flex flex-col items-center justify-center text-center gap-3 text-neutral-500 dark:text-neutral-400">
+                  <div className="h-full min-h-[340px] flex flex-col items-center justify-center text-center gap-3 text-neutral-500 dark:text-neutral-400">
                     <Loader2 className="h-7 w-7 animate-spin text-amber-500" />
                     <div className="text-sm font-medium text-[#2c2620] dark:text-neutral-200">
                       Running {selectedTool.name}…
                     </div>
                     <p className="text-xs max-w-sm">
-                      Structuring your deliverable and saving it straight to your private history.
+                      Synthesizing intelligence across deep models and saving straight to your history.
                     </p>
                   </div>
                 ) : !activeRun ? (
-                  <div className="h-full min-h-[320px] flex flex-col items-center justify-center text-center gap-3 text-neutral-500 dark:text-neutral-400">
+                  <div className="h-full min-h-[340px] flex flex-col items-center justify-center text-center gap-3 text-neutral-500 dark:text-neutral-400">
                     <span className="p-3 rounded-2xl bg-amber-500/10 text-amber-500 border border-amber-500/20">
                       {TOOL_ICONS[selectedTool.id] || <Sparkles className="h-6 w-6" />}
                     </span>
@@ -759,7 +1174,7 @@ export function PowerSuiteStudio() {
                       Ready to run {selectedTool.name}
                     </div>
                     <p className="text-xs max-w-md leading-relaxed">
-                      Fill in your prompt on the left and click Run. Every result is saved automatically so you can revisit, copy, or download it anytime.
+                      Fill in your prompt on the left (or click &ldquo;Use Sample&rdquo; or &ldquo;Surprise Me&rdquo;) and hit Run. Every output is structured, high-signal, and saved automatically.
                     </p>
                   </div>
                 ) : activeSvgUri ? (

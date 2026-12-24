@@ -1106,7 +1106,7 @@ export const WritingStudio: React.FC = () => {
 
 // 6. EDUCATION & LEARNING HUB (Student + Teacher + Interactive Quiz & Grader + Revision Planner)
 export const EducationStudio: React.FC = () => {
-  const [roleMode, setRoleMode] = useState<"student" | "teacher" | "quiz" | "revision">("student");
+  const [roleMode, setRoleMode] = useState<"student" | "teacher" | "parent" | "quiz" | "revision">("student");
   const [kind, setKind] = useState("lesson");
   const [subject, setSubject] = useState("Mathematics");
   const [level, setLevel] = useState("Undergraduate");
@@ -1143,7 +1143,7 @@ export const EducationStudio: React.FC = () => {
     try {
       const res = await apiFetch<{ item: (typeof items)[0] }>("/api/edu/generate", {
         method: "POST",
-        body: JSON.stringify({ roleMode: roleMode === "teacher" ? "teacher" : "student", kind, subject, level, prompt }),
+        body: JSON.stringify({ roleMode, kind, subject, level, prompt }),
       });
       setItems((prev) => [res.item, ...prev]);
       setActiveContent(JSON.parse(res.item.data_json).content || "");
@@ -1246,15 +1246,16 @@ export const EducationStudio: React.FC = () => {
           <div>
             <h1 className="font-display text-2xl font-bold tracking-tight">Education & Learning Workspace</h1>
             <p className="text-sm text-neutral-500 dark:text-neutral-400">
-              Adaptive tutoring, interactive auto-graded quizzes, exam revision schedules, and teacher rubrics.
+              Adaptive tutoring, interactive auto-graded quizzes, exam revision schedules, teacher rubrics, and parent advocacy tools.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-1 rounded-lg bg-neutral-100 dark:bg-[#08090d] p-1">
             {[
               { id: "student", label: "Student" },
+              { id: "teacher", label: "Teacher" },
+              { id: "parent", label: "Parent Hub" },
               { id: "quiz", label: "Interactive Quiz" },
               { id: "revision", label: "Revision Plan" },
-              { id: "teacher", label: "Teacher" },
             ].map((m) => (
               <button
                 key={m.id}
@@ -1263,6 +1264,7 @@ export const EducationStudio: React.FC = () => {
                   setRoleMode(m.id as typeof roleMode);
                   if (m.id === "student") setKind("lesson");
                   if (m.id === "teacher") setKind("assignment");
+                  if (m.id === "parent") setKind("parent_conference");
                 }}
                 className={`px-3 py-1.5 text-xs font-medium rounded-md whitespace-nowrap shrink-0 ${
                   roleMode === m.id ? "bg-amber-600 text-white" : "text-neutral-600 dark:text-neutral-400"
@@ -1276,7 +1278,7 @@ export const EducationStudio: React.FC = () => {
 
         {error && <div className="rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-500">{error}</div>}
 
-        {(roleMode === "student" || roleMode === "teacher") && (
+        {(roleMode === "student" || roleMode === "teacher" || roleMode === "parent") && (
           <form onSubmit={handleGenerate} className="rounded-2xl border border-neutral-200 dark:border-white/[0.08] bg-white dark:bg-[#12141c] p-5 space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <select value={kind} onChange={(e) => setKind(e.target.value)} className="rounded-lg border border-neutral-200 dark:border-white/[0.1] bg-neutral-50 dark:bg-[#0d0e14] px-3 py-2 text-xs">
@@ -1288,25 +1290,42 @@ export const EducationStudio: React.FC = () => {
                       { id: "study_plan", label: "Exam Study Plan" },
                       { id: "homework", label: "Homework Step-by-Step Guide" },
                     ]
-                  : [
+                  : roleMode === "teacher"
+                  ? [
                       { id: "assignment", label: "Create Class Assignment" },
                       { id: "assessment", label: "Assessment & Rubric" },
                       { id: "lesson_plan", label: "Lesson Plan & Slides Outline" },
                       { id: "progress_report", label: "Class Progress Report Template" },
                     ]
+                  : [
+                      { id: "parent_conference", label: "Parent-Teacher Conference Prep" },
+                      { id: "report_card", label: "Report Card & Comment Decoder" },
+                      { id: "homework_help", label: "Common Core & Homework Explainer" },
+                      { id: "study_routine", label: "Home Study Routine & Habit Chart" },
+                      { id: "bedtime_story", label: "Educational Calming Bedtime Story" },
+                    ]
                 ).map((k) => (
                   <option key={k.id} value={k.id}>{k.label}</option>
                 ))}
               </select>
-              <input value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="Subject" className="rounded-lg border border-neutral-200 dark:border-white/[0.1] bg-neutral-50 dark:bg-[#0d0e14] px-3 py-2 text-xs" />
+              <input value={subject} onChange={(e) => setSubject(e.target.value)} placeholder={roleMode === "parent" ? "Child's Grade / Subject" : "Subject"} className="rounded-lg border border-neutral-200 dark:border-white/[0.1] bg-neutral-50 dark:bg-[#0d0e14] px-3 py-2 text-xs" />
               <select value={level} onChange={(e) => setLevel(e.target.value)} className="rounded-lg border border-neutral-200 dark:border-white/[0.1] bg-neutral-50 dark:bg-[#0d0e14] px-3 py-2 text-xs">
-                {["Primary", "High School", "Undergraduate", "Graduate", "Professional"].map((l) => (
+                {["Primary / Elementary", "Middle School", "High School", "Undergraduate", "Graduate", "Professional"].map((l) => (
                   <option key={l} value={l}>Level: {l}</option>
                 ))}
               </select>
             </div>
             <div className="flex flex-col sm:flex-row gap-3">
-              <input value={prompt} onChange={(e) => setPrompt(e.target.value)} placeholder="Topic (e.g. Eigenvalues and eigenvectors with geometric intuition)..." className="flex-1 rounded-lg border border-neutral-200 dark:border-white/[0.1] bg-neutral-50 dark:bg-[#0d0e14] px-4 py-2 text-sm" />
+              <input
+                value={prompt}
+                onChange={(e) => setPrompt(e.target.value)}
+                placeholder={
+                  roleMode === "parent"
+                    ? "e.g., 4th Grade math fractions frustration, or preparing for annual IEP review..."
+                    : "Topic (e.g. Eigenvalues and eigenvectors with geometric intuition)..."
+                }
+                className="flex-1 rounded-lg border border-neutral-200 dark:border-white/[0.1] bg-neutral-50 dark:bg-[#0d0e14] px-4 py-2 text-sm"
+              />
               <button type="submit" disabled={loading} className="inline-flex items-center gap-2 rounded-lg bg-amber-600 hover:bg-amber-500 px-5 py-2 text-xs font-semibold text-white whitespace-nowrap shrink-0">
                 <GraduationCap className="h-4 w-4" />
                 <span>{loading ? "Preparing..." : "Generate"}</span>
